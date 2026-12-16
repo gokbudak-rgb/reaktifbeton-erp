@@ -965,6 +965,7 @@ function openVisit(no, preset){
       <div class="f span3"><label>Tanım / ziyaret sonucu</label><textarea id="e_tanim" style="min-height:80px" ${dis}>${esc(r.tanim||"")}</textarea></div>
       <div class="f span3"><label>Açıklama</label><textarea id="e_aciklama" style="min-height:60px" ${dis}>${esc(r.aciklama||"")}</textarea></div>
     </div>
+    ${!isNew?(()=>{ const GL=vGorevler(r.no); return `<div class="sect"><h3>Görevler <span class="muted small">${GL.length}</span> ${!r.sil&&gorevVerOk()?`<button class="btn sm" data-gorevver="${r.no}" data-donus="1">+ Görev ver</button>`:""}</h3>${GL.length?gorevTable(GL,false):'<div class="muted small">Bu ziyaretle ilgili görev yok.</div>'}</div>`; })():""}
     ${!isNew?`<div class="sect"><h3>Belgeler</h3>${belgeListFor({tur:"ziyaret",id:r.no})}</div>`:""}
     ${dl("l_personel",personeller())}${dl("l_tip",uniq(act.map(x=>x.tip)))}${dl("l_il",uniq(act.map(x=>x.il)))}
     <datalist id="l_ilce">${uniq(act.filter(x=>!r.il||x.il===r.il).map(x=>x.ilce)).map(x=>`<option value="${esc(x)}">`).join("")}</datalist>${dl("l_yer",uniq(act.map(x=>x.yer)))}${cariOptions()}
@@ -975,7 +976,7 @@ function openVisit(no, preset){
   else if(ro) foot=`<span class="muted">Yalnız görüntüleme yetkiniz var.</span>`;
   else foot=`${isNew?"":`<button class="btn danger" id="e_del">Sil</button>`}${!isNew&&(r.sonuc||(r.tarih&&r.tarih>=SONUC_BASLANGIC))?`<button class="btn" id="e_sonuc">${r.sonuc?"Sonucu düzenle":"Sonuç gir"}</button>`:""}<span class="spacer"></span><button class="btn" id="e_cancel">Vazgeç</button><button class="btn primary" id="e_save">${isNew?"Kaydet":"Değişiklikleri kaydet"}</button>`;
   openDrawer(isNew?"Yeni ziyaret":"Kayıt #"+r.no, body, foot);
-  drawVKisiler(ro); drawMaddeler(ro); updReq(); bindBelgeFor();
+  drawVKisiler(ro); drawMaddeler(ro); updReq(); bindBelgeFor(); bindGorevRows();
   if(!ro){
     const tar=$("#e_tarih");
     tar.oninput=()=>{ $("#e_auto").value=[gunOf(tar.value),haftaOf(tar.value),zamanOf({tarih:tar.value})].filter(Boolean).join(" · "); };
@@ -1660,7 +1661,7 @@ function renderProgram(){
       <div class="pwho">${c?`<span class="mono small">${esc(c.kod)}</span> ${esc(c.unvan)}`:esc(v.yer||"—")}</div>
       <div class="small muted">${esc([v.il,v.ilce].filter(Boolean).join(" / "))}${(v.kisiler||[]).length?" · "+esc(v.kisiler.map(k=>k.ad).join(", ")):""}</div>
       ${(v.maddeler||[]).length?`<ul class="pmad">${maddeOzet(v).map(m=>`<li>${esc(m)}</li>`).join("")}</ul>`:(v.tanim?`<div class="small pclip">${esc(v.tanim)}</div>`:"")}
-      <div class="pfoot">${v.planDisi?'<span class="tag warn">Plan dışı</span>':""}${resultTag(v)}${!v.sil&&editable&&(v.sonuc||v.tarih>=SONUC_BASLANGIC)?`<button class="btn sm" data-sonuc="${v.no}">${v.sonuc?"Sonucu düzenle":"Sonuç gir"}</button>`:""}</div></div>`; };
+      <div class="pfoot">${v.planDisi?'<span class="tag warn">Plan dışı</span>':""}${resultTag(v)}${vGorevTag(v)}${!v.sil&&editable&&(v.sonuc||v.tarih>=SONUC_BASLANGIC)?`<button class="btn sm" data-sonuc="${v.no}">${v.sonuc?"Sonucu düzenle":"Sonuç gir"}</button>`:""}${!v.sil&&haftaGorevOk()?`<button class="btn sm" data-gorevver="${v.no}" title="Bu ziyaretle ilgili görev ata">+ Görev</button>`:""}</div></div>`; };
   showMain(`${roNote()}
     <div class="filters">${weekNav()}<span class="spacer"></span>
       ${isManager()?`<label>Personel: <select id="psel">${opt(allP,P)}</select></label>`:`<span>Personel: <b>${esc(P)}</b></span>`}
@@ -2121,7 +2122,7 @@ const YANITLAR = ["Katılacağım","Katılamayacağım","Belki"];
 const YANIT_CLS = {"Katılacağım":"ok","Katılamayacağım":"bad","Belki":"warn"};
 const YORUM = new Map(), TALEP = new Map(), TOPLANTI = new Map(), YANIT = new Map(), NOTLARIM = new Map();
 let myName = "";
-const gu2 = { pano:false, q:"", durum:"acik", kim:"", oncelik:"", atanan:"" };
+const gu2 = { pano:false, q:"", durum:"acik", kim:"", oncelik:"", atanan:"", kaynak:"" };
 const tu2 = { pano:false, q:"", durum:"acik", tur:"", sorumlu:"" };
 const mu = { tab:"yaklasan" };
 const nu = { shown:new Set() };
@@ -2165,6 +2166,7 @@ function renderGorevler(){
     if(gu2.kim==="atadigim" && g.atayan!==whoAmI() && g.ekleyen!==myId) return false;
     if(gu2.oncelik && (g.oncelik||"Normal")!==gu2.oncelik) return false;
     if(gu2.atanan && g.sorumlu!==gu2.atanan) return false;
+    if(gu2.kaynak){ const k=gKaynak(g); if(gu2.kaynak==="yok" ? !!k : (!k||k.tur!==gu2.kaynak)) return false; }
     if(q){ const c=g.cari&&D.byKod.get(g.cari); if(!trLow([g.baslik,g.aciklama,g.cari,c&&c.unvan,g.sorumlu,g.atayan].join(" ")).includes(q)) return false; }
     return true;
   }).sort((a,b)=>(gecikmis(b)-gecikmis(a)) || (ord[a.oncelik||"Normal"]-ord[b.oncelik||"Normal"]) || (a.sonTarih||"9999").localeCompare(b.sonTarih||"9999"));
@@ -2174,12 +2176,13 @@ function renderGorevler(){
     ${gu2.pano?"":`<select id="gdurum"><option value="acik"${gu2.durum==="acik"?" selected":""}>Açık işler</option><option value="gecikmis"${gu2.durum==="gecikmis"?" selected":""}>Gecikmiş</option><option value=""${gu2.durum===""?" selected":""}>Tüm durumlar</option>${GOREV_DURUM.map(d=>`<option${gu2.durum===d?" selected":""}>${d}</option>`).join("")}</select>`}
     <select id="gonc">${opt(ONCELIK,gu2.oncelik,"Tüm öncelikler")}</select>
     <select id="gatanan">${opt(uniq(D.gorevler.map(g=>g.sorumlu)),gu2.atanan,"Tüm atananlar")}</select>
+    <select id="gkaynak"><option value="">Tüm kaynaklar</option>${[["ziyaret","Ziyaretten"],["talep","Talepten"],["toplanti","Toplantıdan"],["ihale","İhaleden"],["yok","Kaynaksız"]].map(([k,a])=>`<option value="${k}"${gu2.kaynak===k?" selected":""}>${a}</option>`).join("")}</select>
     ${canWrite?`<button class="btn primary" id="newGorev">+ Yeni görev</button>`:""}</div>
     <div class="count">${gu2.pano?"":list.length+" görev"}</div>${gu2.pano?gorevPano(list):`<div class="tablewrap">${list.length?gorevTable(list,true):'<div class="empty">Görev yok.</div>'}</div>`}`);
   $("#gpano").onclick=()=>{ gu2.pano=!gu2.pano; render(); };
   if(gu2.pano) bindPano((id,d)=>gorevDurumYaz(id,d), id=>openGorev(id));
   const gq=$("#gq"); gq.oninput=()=>{ gu2.q=gq.value; clearTimeout(gq._t); gq._t=setTimeout(render,200); };
-  for(const [id,k] of [["gkim","kim"],["gdurum","durum"],["gonc","oncelik"],["gatanan","atanan"]]) if($("#"+id)) $("#"+id).onchange=e=>{ gu2[k]=e.target.value; render(); };
+  for(const [id,k] of [["gkim","kim"],["gdurum","durum"],["gonc","oncelik"],["gatanan","atanan"],["gkaynak","kaynak"]]) if($("#"+id)) $("#"+id).onchange=e=>{ gu2[k]=e.target.value; render(); };
   if($("#newGorev")) $("#newGorev").onclick=()=>openGorev(null);
   bindGorevRows();
 }
@@ -2196,6 +2199,9 @@ function openGorev(id, preset){
     <div class="f"><label>Durum</label><select id="g_durum" ${dis}>${opt(GOREV_DURUM,gDurum(g))}</select></div>
     <div class="f"><label>Atayan</label><input readonly value="${esc(g.atayan||(isNew?whoAmI():""))}"></div>
     <div class="f"><label>Kaynak</label><div style="padding:7px 0">${k?kaynakLink(k):'<span class="muted">—</span>'}</div></div>
+    ${!k&&!ro?`<div class="f span3"><label>Bağlı ziyaret <span class="muted">(isteğe bağlı; görev o ziyaretle ilişkilendirilir)</span></label><input id="g_ziyaret" list="l_ziyaret" placeholder="Ziyaret no, firma veya personel yazıp seçin" autocomplete="off">${ziyaretSecenek()}</div>`:""}
+    ${k&&k.tur==="ziyaret"?(()=>{ const zv=ALL.find(x=>x.no===Number(k.id)); if(!zv) return ""; const zc=D.vCard.get(zv.no)&&D.byKod.get(D.vCard.get(zv.no));
+      return `<div class="f span3"><div class="notice info" style="margin:0"><b>Ziyaret #${zv.no}</b> · ${fmtD(zv.tarih)} ${esc(gunOf(zv.tarih))}${zv.saat?" "+esc(zv.saat):""} · ${esc(zv.personel||"")} · ${esc(zc?zc.unvan:(zv.yer||""))} ${resultTag(zv)}${(zv.maddeler||[]).length?`<div class="small" style="margin-top:4px">Maddeler: ${esc(zv.maddeler.join("; "))}</div>`:""}</div></div>`; })():""}
     <div class="f span3"><label>Cari Kart</label><input id="g_cari" list="l_cari" value="${esc(c?cariLabel(c):"")}" ${dis} autocomplete="off" placeholder="CK kodu veya unvan yazıp seçin"></div>
     <div class="f span3"><label>Açıklama</label>${zmAlan("g_aciklama", g.aciklamaHtml, g.aciklama, !!dis, 80)}</div></div>
     ${isNew?"":`<div class="sect"><h3>Yorumlar <span class="muted small">${yl.length}</span></h3><div class="yorumlar">${yl.map(y=>`<div class="yorum"><div class="small muted"><b>${esc(y.yazan)}</b> · ${fmtDT(y.zaman)}</div><div class="pre">${esc(y.metin)}</div></div>`).join("")||'<div class="muted small">Henüz yorum yok.</div>'}</div>
@@ -2211,12 +2217,13 @@ function openGorev(id, preset){
     const v=k=>{ const x=$("#g_"+k).value.trim(); return x||null; };
     const err=$("#e_err"); const f={baslik:v("baslik"),sorumlu:v("sorumlu"),oncelik:v("oncelik")||"Normal",sonTarih:v("sonTarih"),durum:v("durum")||"Yapılacak",aciklama:v("aciklama"),aciklamaHtml:zmDeger("g_aciklama")??null};
     const ct=v("cari"); f.cari=parseCari(ct);
+    let bagli=null; if($("#g_ziyaret")&&$("#g_ziyaret").value.trim()){ const m=$("#g_ziyaret").value.trim().match(/^#?(\d+)/); const zv=m&&ALL.find(x=>x.no===Number(m[1])&&!x.sil); if(!zv){ err.textContent="Bağlı ziyaret listeden seçilmeli."; return; } bagli={tur:"ziyaret", id:zv.no}; if(!f.cari) f.cari=zv.cari||D.vCard.get(zv.no)||null; }
     if(!f.baslik){ err.textContent="Başlık zorunlu."; return; }
     if(!f.sorumlu){ err.textContent="Atanan kişi zorunlu."; return; }
     if(ct && !D.byKod.get(f.cari)){ err.textContent="Cari kart listeden seçilmeli."; return; }
     try{
-      if(isNew){ const ref=db.collection("gorev").doc(); await putDoc("gorev/"+ref.id, stamp({...f, atayan:whoAmI(), kaynak:g.kaynak||null, sil:false},true)); toast("Görev eklendi"); if(preset&&preset.onSaved) await preset.onSaved(ref.id); }
-      else{ const cur=GOREV.get(id); const o={...cur,...f}; delete o._id; await putDoc("gorev/"+id, stamp(o,false)); toast("Görev güncellendi"); }
+      if(isNew){ const ref=db.collection("gorev").doc(); await putDoc("gorev/"+ref.id, stamp({...f, atayan:whoAmI(), kaynak:g.kaynak||bagli||null, ...((g.kaynak||bagli)&&(g.kaynak||bagli).tur==="ziyaret"?{kaynakNo:(g.kaynak||bagli).id}:{}), sil:false},true)); toast("Görev eklendi"); if(preset&&preset.onSaved) await preset.onSaved(ref.id); }
+      else{ const cur=GOREV.get(id); const o={...cur,...f}; delete o._id; if(bagli){ o.kaynak=bagli; o.kaynakNo=bagli.id; } await putDoc("gorev/"+id, stamp(o,false)); toast("Görev güncellendi"); }
       closeDrawer();
     }catch(e){ err.textContent=writeErr(e); }
   };
@@ -2225,6 +2232,22 @@ function openGorev(id, preset){
   if($("#g_restore")) $("#g_restore").onclick=()=>flip(false);
   if(!isNew) whoLine(g);
 }
+/* --- ziyaret ↔ görev bağlantısı --- */
+function vGorevler(no){ return D.gorevler.filter(g=>{ if(g.sil) return false; const k=gKaynak(g); return k&&k.tur==="ziyaret"&&Number(k.id)===Number(no); }); }
+function vGorevTag(v){ const L=vGorevler(v.no); if(!L.length) return ""; const a=L.filter(gAcik).length, gc=L.filter(gecikmis).length;
+  return `<span class="tag ${gc?"bad":a?"info":"ok"}" title="${esc(L.map(g=>"• "+g.baslik+" ("+(g.sorumlu||"")+", "+gDurum(g)+")").join("\n"))}">${L.length} görev${a?` · ${a} açık`:" · tamamlandı"}</span>`; }
+function gorevVerOk(){ return baseWrite && canEd("gorev"); }
+function haftaGorevOk(){ return gorevVerOk() && (isManager() || atamaOk()); }
+function gorevVer(no){
+  const v=ALL.find(x=>x.no===Number(no)); if(!v) return;
+  const c=v.cari||D.vCard.get(v.no)||null;
+  openGorev(null,{kaynak:{tur:"ziyaret", id:v.no}, cari:c, sorumlu:v.personel||"", sonTarih:null,
+    onSaved:()=>{ if(gorevVer._donus) setTimeout(()=>openVisit(v.no),250); }});
+}
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-gorevver]"); if(!b) return; e.preventDefault(); e.stopPropagation(); gorevVer._donus=b.dataset.donus==="1"; gorevVer(b.dataset.gorevver); }, true);
+function ziyaretSecenek(){ const t=todayStr(), a=addDays(t,-60), b=addDays(t,60);
+  return `<datalist id="l_ziyaret">${active().filter(v=>v.tarih&&v.tarih>=a&&v.tarih<=b).sort((x,y)=>(y.tarih+(y.saat||"")).localeCompare(x.tarih+(x.saat||""))).slice(0,400).map(v=>{ const c=D.vCard.get(v.no)&&D.byKod.get(D.vCard.get(v.no)); return `<option value="#${v.no} · ${fmtD(v.tarih)} · ${esc(v.personel||"")} · ${esc(c?c.unvan:(v.yer||""))}">`; }).join("")}</datalist>`; }
+
 /** Başka modüllerin (ziyaret sonucu, talep, toplantı) görev açması */
 async function createGorev(o){
   const ref=db.collection("gorev").doc();
@@ -3873,7 +3896,8 @@ function zwCard(v, G, team){
     ${v.yerineGectigi?`<div class="small muted">Yerine geçtiği plan: #${v.yerineGectigi}</div>`:""}
     ${zwMadde(v)}
     ${v.sonuc&&v.sonuc.not?`<div class="vcs">${esc(cut(v.sonuc.not,140))}</div>`:""}
-    ${canWrite&&needsResult(v)&&v.tarih<=todayStr()?`<button class="btn sm" data-sonuc="${v.no}">Sonuç gir</button>`:""}</div>`;
+    ${vGorevTag(v)?`<div class="vcp">${vGorevTag(v)}</div>`:""}
+    ${(canWrite&&needsResult(v)&&v.tarih<=todayStr())||(!v.sil&&haftaGorevOk())?`<div style="display:flex;gap:6px;flex-wrap:wrap">${canWrite&&needsResult(v)&&v.tarih<=todayStr()?`<button class="btn sm" data-sonuc="${v.no}">Sonuç gir</button>`:""}${!v.sil&&haftaGorevOk()?`<button class="btn sm" data-gorevver="${v.no}" title="Bu ziyaretle ilgili görev ata">+ Görev</button>`:""}</div>`:""}</div>`;
 }
 function renderZiyaretHafta(){
   resetTiles();
