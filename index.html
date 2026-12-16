@@ -1795,7 +1795,7 @@ function openSonuc(no){
       <div class="f" style="margin-top:12px"><label>Eğilim <span class="req">*</span></label>${radios("s_egilim",EGILIMLER,s.egilim)}</div>
     </div>
     <div id="s_ertele" class="grid" style="margin-top:12px">
-      <div class="f"><label>Ertelendiği gün <span class="muted">(seçilirse o güne yeni plan açılır)</span></label><input type="date" id="s_yeniTarih" value="${esc(s.yeniTarih||"")}" ${dis}></div>
+      <div class="f"><label>Ertelendiği gün <span class="req">*</span> <span class="muted">(o güne yeni plan açılır)</span></label><input type="date" id="s_yeniTarih" value="${esc(s.yeniTarih||"")}" ${dis}></div>
       <div class="f"><label>Saat</label><input type="time" id="s_yeniSaat" value="${esc(s.yeniSaat||"")}" ${dis}></div>
       <div class="f"><label>&nbsp;</label>${s.yeniNo?`<span class="small">Açılan plan: #${s.yeniNo}</span>`:""}</div>
     </div>
@@ -1860,7 +1860,8 @@ async function saveSonuc(){
   }
   if(durum==="Ertelendi"){
     s.yeniTarih=$("#s_yeniTarih").value||null; s.yeniSaat=$("#s_yeniSaat").value||null; s.yeniNo=old.yeniNo||null;
-    if(s.yeniTarih && v.tarih && s.yeniTarih<=v.tarih) return fail("Ertelendiği gün, ziyaret tarihinden sonra olmalı.");
+    if(!s.yeniTarih) return fail("Ertelendiği gün seçilmeden kaydedilemez.");
+    if(v.tarih && s.yeniTarih<=v.tarih) return fail("Ertelendiği gün, ziyaret tarihinden sonra olmalı.");
   }
   if(durum==="İptal"){
     s.iptalNedeni=$("#s_iptalNeden").value.trim()||null;
