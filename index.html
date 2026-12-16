@@ -643,7 +643,7 @@ function subscribe(){
     for(const ch of snap.docChanges()){ if(ch.type==="removed") map.delete(ch.doc.id); else map.set(ch.doc.id, {...ch.doc.data(), _id:ch.doc.id}); }
     markDirty(); if(!snap.metadata.fromCache) done(name); render();
   }, onErr);
-  coll("cari", CARI); coll("gorev", GOREV); coll("belge", BELGE); coll("program", PROGRAM); coll("onay", ONAY); coll("kullanici", KULLANICI); coll("rapor", RAPOR); coll("talep", TALEP); coll("toplanti", TOPLANTI); coll("yanit", YANIT); coll("yorum", YORUM); coll("surec", SUREC); coll("surecRed", SUREC_RED); coll("yetki", YETKI); coll("rol", ROL); coll("ayar", AYAR); coll("degerlendirme", DEGER); coll("aiAnaliz", AIANALIZ); coll("haftaOzet", HAFTAOZET); coll("ihale", IHALE); coll("aktarim", AKTARIM); coll("personel", PERSONEL); coll("siparis", SIPARIS); if(isOwner||canEditLvl){ coll("toplantiMali", TMALI); coll("siparisMali", SMALI); }
+  coll("cari", CARI); coll("gorev", GOREV); coll("belge", BELGE); coll("program", PROGRAM); coll("onay", ONAY); coll("kullanici", KULLANICI); coll("rapor", RAPOR); coll("talep", TALEP); coll("toplanti", TOPLANTI); coll("yanit", YANIT); coll("yorum", YORUM); coll("surec", SUREC); coll("surecRed", SUREC_RED); coll("yetki", YETKI); coll("rol", ROL); coll("ayar", AYAR); coll("degerlendirme", DEGER); coll("aiAnaliz", AIANALIZ); coll("haftaOzet", HAFTAOZET); coll("ihale", IHALE); coll("aktarim", AKTARIM); coll("personel", PERSONEL); coll("siparis", SIPARIS); coll("uretimFis", UFIS); coll("urun", URUN); coll("urunAyar", URUNAYAR); coll("urunMali", URUNMALI); if(isOwner||canEditLvl){ coll("toplantiMali", TMALI); coll("siparisMali", SMALI); }
   if(myId) db.collection("data/users/"+myId).onSnapshot(snap=>{ for(const ch of snap.docChanges()){ if(ch.type==="removed") NOTLARIM.delete(ch.doc.id); else NOTLARIM.set(ch.doc.id,{...ch.doc.data(),_id:ch.doc.id}); } window.__notesLoaded=true; render(); }, ()=>{ window.__notesLoaded=true; });
 }
 
@@ -763,7 +763,7 @@ function route(){
   const h=decodeURIComponent(location.hash.replace("#",""));
   if(h.startsWith("cari-")) return {v:"cari", kod:h.slice(5)};
   if(h.startsWith("cariler")) return {v:"cariler", sub:h.slice(8)||"tumu"};
-  return {v:["benim","kayitlar","program","rapor","onay","gorevler","talepler","toplantilar","notlarim","surecler","belgeler","ihaleler","rakip","genel","kpi","karne","isyuku","kalite","haftaozet","aktarim","gecmis","kullanicilar","ozet","silinenler","birlestir","takvim","harita","uretim","asistan","kartekstre","faturalar"].includes(h)?h:"benim"};
+  return {v:["uretimfis","uretimpanel","urunler","benim","kayitlar","program","rapor","onay","gorevler","talepler","toplantilar","notlarim","surecler","belgeler","ihaleler","rakip","genel","kpi","karne","isyuku","kalite","haftaozet","aktarim","gecmis","kullanicilar","ozet","silinenler","birlestir","takvim","harita","uretim","asistan","kartekstre","faturalar"].includes(h)?h:"benim"};
 }
 function render(){
   if(renderPending) return; renderPending=true;
@@ -811,6 +811,7 @@ function doRender(){
   else if(r.v==="takvim") renderTakvim();
   else if(r.v==="harita") renderHarita();
   else if(r.v==="uretim") renderUretim();
+  else if(r.v==="uretimfis"||r.v==="uretimpanel"||r.v==="urunler") { if(window.renderUretimModul) window.renderUretimModul(r.v); else showMain(`<div class="empty">Üretim modülü yükleniyor…</div>`); }
   else if(r.v==="kartekstre") { if(window.renderKartEkstre) window.renderKartEkstre(); else showMain(`<div class="empty">Ekstre modülü yükleniyor…</div>`); }
   else if(r.v==="faturalar") { if(window.renderFatura) window.renderFatura(); else showMain(`<div class="empty">Fatura modülü yükleniyor…</div>`); }
   else if(r.v==="cariler") renderCariler(r.sub);
@@ -2764,15 +2765,16 @@ function bindSurecBanner(){
 /* ================= Kullanıcılar, roller, yetkiler ================= */
 const MODULLER = [
   ["benim","Benim Ekranım"],["ziyaret","Ziyaretler"],["program","Haftalık program ve rapor"],["cari","Cari kartlar"],["surec","Süreçler"],
-  ["asistan","Saha asistanı"],["gorev","Görevler"],["talep","Talepler"],["toplanti","Toplantılar"],["belge","Belgeler"],["ihale","İhaleler"],["uretim","Üretim, sevkiyat ve fatura"],["rakip","Rakip analizi"],
+  ["asistan","Saha asistanı"],["gorev","Görevler"],["talep","Talepler"],["toplanti","Toplantılar"],["belge","Belgeler"],["ihale","İhaleler"],["uretim","Üretim, sevkiyat ve fatura"],["fis","Günlük üretim fişleri ve üretim paneli"],["urun","Ürünler (ürün veritabanı)"],["rakip","Rakip analizi"],
   ["onay","Program ve rapor onayı"],["fatura","Fatura kontrol"],["ekstre","Kredi kartı ekstreleri"],
   ["yonetim","Yönetim ekranları (KPI, karne, iş yükü, veri kalitesi)"],["ozet","Özet ve haftalık özet"],["aktarim","Excel içe aktarma"],["gecmis","Değişiklik geçmişi"],["kullanici","Kullanıcılar ve yetkiler"]
 ];
 const YETKI_SEV = ["yok","gor","duz"], YETKI_AD = {yok:"Yok", gor:"Görür", duz:"Düzenler"};
 const ROL_VARSAYILAN = {
   "Yönetici": { mod:Object.fromEntries(MODULLER.map(([k])=>[k,"duz"])), kapsam:"tum", mali:true, excel:true, gorevAtama:true },
-  "Satış Temsilcisi": { mod:{benim:"duz",ziyaret:"duz",program:"duz",onay:"yok",asistan:"yok",fatura:"yok",ekstre:"yok",cari:"duz",surec:"gor",gorev:"duz",talep:"duz",toplanti:"duz",belge:"duz",ihale:"gor",uretim:"duz",rakip:"duz",yonetim:"yok",ozet:"gor",aktarim:"yok",gecmis:"yok",kullanici:"yok"}, kapsam:"kendi", mali:false, excel:false, gorevAtama:false },
-  "Üretim / Fabrika": { mod:{benim:"duz",ziyaret:"yok",program:"yok",onay:"yok",asistan:"yok",fatura:"yok",ekstre:"yok",cari:"gor",surec:"yok",gorev:"duz",talep:"duz",toplanti:"yok",belge:"gor",ihale:"gor",uretim:"duz",rakip:"yok",yonetim:"yok",ozet:"yok",aktarim:"yok",gecmis:"yok",kullanici:"yok"}, kapsam:"tum", mali:false, excel:false, gorevAtama:false }
+  "Satış Temsilcisi": { mod:{benim:"duz",ziyaret:"duz",program:"duz",onay:"yok",asistan:"yok",fatura:"yok",ekstre:"yok",cari:"duz",surec:"gor",gorev:"duz",talep:"duz",toplanti:"duz",belge:"duz",ihale:"gor",uretim:"duz",fis:"yok",urun:"gor",rakip:"duz",yonetim:"yok",ozet:"gor",aktarim:"yok",gecmis:"yok",kullanici:"yok"}, kapsam:"kendi", mali:false, excel:false, gorevAtama:false },
+  "Üretim / Fabrika": { mod:{benim:"duz",ziyaret:"yok",program:"yok",onay:"yok",asistan:"yok",fatura:"yok",ekstre:"yok",cari:"gor",surec:"yok",gorev:"duz",talep:"duz",toplanti:"yok",belge:"gor",ihale:"gor",uretim:"duz",fis:"duz",urun:"gor",rakip:"yok",yonetim:"yok",ozet:"yok",aktarim:"yok",gecmis:"yok",kullanici:"yok"}, kapsam:"tum", mali:false, excel:false, gorevAtama:false },
+  "Ustabaşı / Üretim işçisi": { mod:{benim:"duz",ziyaret:"yok",program:"yok",onay:"yok",asistan:"yok",fatura:"yok",ekstre:"yok",cari:"yok",surec:"yok",gorev:"yok",talep:"yok",toplanti:"yok",belge:"yok",ihale:"yok",uretim:"gor",fis:"duz",urun:"gor",rakip:"yok",yonetim:"yok",ozet:"yok",aktarim:"yok",gecmis:"yok",kullanici:"yok"}, kapsam:"tum", mali:false, excel:false, gorevAtama:false }
 };
 const ROL = new Map(), YETKI = new Map();
 let PERM = null;            // bu görüntüleyicinin yetkileri; null = onay bekliyor
@@ -2795,7 +2797,7 @@ function kendi(){ return !!PERM && PERM.kapsam==="kendi"; }
 function maliOk(){ return !!PERM && !!PERM.mali; }
 function excelOk(){ return !!PERM && !!PERM.excel; }
 function atamaOk(){ return !!PERM && !!PERM.gorevAtama; }
-const ROUTE_MOD = {asistan:"asistan",benim:"benim",kayitlar:"ziyaret",program:"program",rapor:"program",onay:"onay",cariler:"cari",cari:"cari",surecler:"surec",gorevler:"gorev",talepler:"talep",toplantilar:"toplanti",notlarim:"benim",belgeler:"belge",ihaleler:"ihale",rakip:"rakip",genel:"yonetim",kpi:"yonetim",karne:"yonetim",isyuku:"yonetim",kalite:"yonetim",haftaozet:"ozet",ozet:"ozet",aktarim:"aktarim",gecmis:"gecmis",kullanicilar:"kullanici",silinenler:"yonetim",birlestir:"yonetim",takvim:"ziyaret",harita:"cari",uretim:"uretim",kartekstre:"ekstre",faturalar:"fatura"};
+const ROUTE_MOD = {uretimfis:"fis",uretimpanel:"fis",urunler:"urun",asistan:"asistan",benim:"benim",kayitlar:"ziyaret",program:"program",rapor:"program",onay:"onay",cariler:"cari",cari:"cari",surecler:"surec",gorevler:"gorev",talepler:"talep",toplantilar:"toplanti",notlarim:"benim",belgeler:"belge",ihaleler:"ihale",rakip:"rakip",genel:"yonetim",kpi:"yonetim",karne:"yonetim",isyuku:"yonetim",kalite:"yonetim",haftaozet:"ozet",ozet:"ozet",aktarim:"aktarim",gecmis:"gecmis",kullanicilar:"kullanici",silinenler:"yonetim",birlestir:"yonetim",takvim:"ziyaret",harita:"cari",uretim:"uretim",kartekstre:"ekstre",faturalar:"fatura"};
 /** Bu kaydı (kapsam "kendi" ise) görebilir mi? */
 function mine(kind, o){
   if(!kendi()) return true;
@@ -4767,10 +4769,12 @@ async function toplantiWord(id){
 
 /* ================= Üretim: sipariş → üretim → sevkiyat → fatura ================= */
 const SIPARIS = new Map(), SMALI = new Map();
+const UFIS = new Map(), URUN = new Map(), URUNAYAR = new Map(), URUNMALI = new Map();   // günlük üretim fişleri ve ürün veritabanı (uretim.js)
 const SIP_BIRIM = ["adet","m","m²","m³","ton","takım"];
 const SIP_DURUM_CLS = {"Üretim bekliyor":"info","Üretimde":"warn","Sevkiyatta":"warn","Tamamlandı":"ok","İptal":"gecmis"};
 const ur = { tab:"siparisler", q:"", durum:"acik", sorumlu:"" };
-function sipKalem(s){ return (s.kalemler||[]).map((k,i)=>{ const U=(s.uretimLog||[]).filter(l=>l.i===i).reduce((a,l)=>a+(Number(l.miktar)||0),0);
+function sipFisUretim(sid, i){ let t=0; for(const f of UFIS.values()){ if(f.sil) continue; for(const r of (f.satirlar||[])) if(r.siparis===sid && Number(r.kalem)===i) t+=Number(r.adet)||0; } return t; }
+function sipKalem(s){ return (s.kalemler||[]).map((k,i)=>{ const U=(s.uretimLog||[]).filter(l=>l.i===i).reduce((a,l)=>a+(Number(l.miktar)||0),0)+sipFisUretim(s._id,i);
   const V=(s.sevkiyatlar||[]).filter(x=>x.durum==="Yapıldı").reduce((a,x)=>a+((x.kalemler||[]).filter(k2=>k2.i===i).reduce((b,k2)=>b+(Number(k2.miktar)||0),0)),0);
   const P=(s.sevkiyatlar||[]).filter(x=>x.durum!=="Yapıldı").reduce((a,x)=>a+((x.kalemler||[]).filter(k2=>k2.i===i).reduce((b,k2)=>b+(Number(k2.miktar)||0),0)),0);
   const M=Number(k.miktar)||0; return {...k, i, M, U, V, P, kalanUretim:Math.max(0,M-U), kalanSevk:Math.max(0,M-V)}; }); }
@@ -4849,7 +4853,7 @@ function openSiparis(id, preset){
   const ed=canWrite && !s.sil, dis=ed?"":"disabled", M=maliOk()&&isManager(), Mal=(!isNew&&SMALI.get(id))||{};
   const c=s.cari&&D.byKod.get(s.cari), ih=s.ihale&&IHALE.get(s.ihale);
   editing={kind:"siparis", id, kalemler:(s.kalemler||[]).map(k=>({...k})), fiyatlar:[...(Mal.fiyatlar||(preset&&preset.fiyatlar)||[])]};
-  const urunler=uniq([...SIPARIS.values()].flatMap(x=>(x.kalemler||[]).map(k=>k.urun)));
+  const urunler=uniq([...SIPARIS.values()].flatMap(x=>(x.kalemler||[]).map(k=>k.urun)).concat([...URUN.values()].filter(u=>!u.sil&&u.aktif!==false).map(u=>u.ad)));
   const K=isNew?[]:sipKalem(s);
   openDrawer(isNew?"Yeni sipariş":`Sipariş ${id}`, `
     ${!isNew?`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span class="tag ${SIP_DURUM_CLS[sipDurum(s)]}">${sipDurum(s)}</span>${sipGecikmis(s)?'<span class="tag bad">Termini geçti</span>':""}${ih?`<a href="#" id="sp_ih" class="small">İhale: ${esc(ih.baslik)}</a>`:""}</div>`:""}
@@ -5419,7 +5423,7 @@ const MENU = [
   {g:"Kişisel", items:[["benim","Benim Ekranım","benim"],["takvim","Takvim","ziyaret"],["program","Haftalık program","program"],["rapor","Haftalık rapor","program"],["notlarim","Notlarım","benim"]]},
   {g:"Satış", items:[["kayitlar","Ziyaretler","ziyaret"],["cariler","Cari kartlar","cari"],["harita","Bölge haritası","cari"],["surecler","Süreçler","surec"],["talepler","Talepler","talep"],["asistan","Saha asistanı","asistan"],["toplantilar","Toplantılar","toplanti"],["gorevler","Görevler","gorev"],["belgeler","Belgeler","belge"]]},
   {g:"İhale", items:[["ihaleler","İhaleler ve doğrudan temin","ihale"],["rakip","Rakip analizi","rakip"]]},
-  {g:"Üretim", items:[["uretim","Sipariş, üretim, sevkiyat","uretim"]]},
+  {g:"Üretim", items:[["uretimfis","Günlük üretim fişleri","fis"],["uretimpanel","Üretim paneli","fis"],["urunler","Ürünler","urun"],["uretim","Sipariş, üretim, sevkiyat","uretim"]]},
   {g:"Finans", items:[["kartekstre","Kredi kartı ekstreleri","ekstre"],["faturalar","Fatura kontrol","fatura"]]},
   {g:"Yönetim", items:[["genel","Genel bakış","yonetim"],["kpi","Personel KPI","yonetim"],["karne","Aylık karne","yonetim"],["isyuku","İş yükü","yonetim"],["kalite","Veri kalitesi","yonetim"],["birlestir","Cari birleştirme","yonetim"],["onay","Program ve rapor onayı","onay"],["haftaozet","Haftalık özet","ozet"],["ozet","Excel özeti","ozet"]]},
   {g:"Sistem", items:[["aktarim","Excel içe aktarma","aktarim"],["gecmis","Değişiklik geçmişi","gecmis"],["kullanicilar","Kullanıcılar ve yetkiler","kullanici"],["silinenler","Silinenler","yonetim"]]}
@@ -5611,7 +5615,7 @@ function makeZip(files){ // files: [{name, data:Uint8Array}] — sıkıştırmas
   const e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,cs,true); e.setUint32(16,off,true);
   return new Blob([...parts, ...central, new Uint8Array(e.buffer)], {type:"application/zip"});
 }
-const YEDEK_KOLL = ["kayit","cari","gorev","belge","program","onay","kullanici","rapor","talep","toplanti","yanit","yorum","surec","surecRed","ihale","aktarim","gecmis","yetki","personel","toplantiMali","rol","ayar","degerlendirme","aiAnaliz","haftaOzet","siparis","siparisMali","meta","ekstre","ekstreAyar","fatura","faturaAyar"];
+const YEDEK_KOLL = ["uretimFis","urun","urunAyar","urunMali","kayit","cari","gorev","belge","program","onay","kullanici","rapor","talep","toplanti","yanit","yorum","surec","surecRed","ihale","aktarim","gecmis","yetki","personel","toplantiMali","rol","ayar","degerlendirme","aiAnaliz","haftaOzet","siparis","siparisMali","meta","ekstre","ekstreAyar","fatura","faturaAyar"];
 async function tumVeriyiIndir(){
   if(!isManager()){ toast("Yalnız yönetici indirebilir."); return; }
   if(!downloads){ toast("Bu görünümde dosya indirme kullanılamıyor"); return; }
@@ -5644,6 +5648,7 @@ async function tumVeriyiIndir(){
 </script>
 <script src="ekstre.js"></script>
 <script src="fatura.js"></script>
+<script src="uretim.js"></script>
 <script src="hesaplar.js"></script>
 <script>
 /* Altbilgideki Vazgeç / İptal / Kapat düğmelerini işaretle (sola, Kaydet'in yanına alınır) */

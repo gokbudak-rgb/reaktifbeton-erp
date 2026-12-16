@@ -153,6 +153,28 @@
     catch(err){ if (w) w.close(); alert("Dosya açılamadı: " + (err.message || err)); }
   }, true);
 
+  /* ---------------- yapay zekâ (Supabase "ai" fonksiyonu üzerinden) ---------------- */
+  const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
+  async function sample(input, o){
+    o = o || {};
+    const images = [];
+    for (const im of (o.images || []).slice(0, 8)){
+      let bl = im; if (typeof im === "string" && im.startsWith("data:")) bl = await (await _fetch(im)).blob();
+      let t = (bl && bl.type) || "image/jpeg"; if (!/^image\/(jpeg|png|webp|gif)$/.test(t)) t = "image/jpeg";
+      images.push({ media_type: t, data: await b64(bl) });
+    }
+    const { data: ses } = await sb.auth.getSession();
+    const r = await _fetch(SB_URL + "/functions/v1/ai", { method: "POST", signal: o.signal,
+      headers: { "Content-Type": "application/json", apikey: SB_KEY, Authorization: "Bearer " + ((ses && ses.session && ses.session.access_token) || SB_KEY) },
+      body: JSON.stringify({ prompt: String(input), images, max_tokens: o.maxTokens }) });
+    let d = {}; try{ d = await r.json(); }catch(_){}
+    if (!r.ok){ const e = new Error(d.error === "ai_key_missing" ? "Yapay zekâ anahtarı tanımlı değil (Supabase › Edge Functions › Secrets › ANTHROPIC_API_KEY)." : (d.detail || d.error || ("HTTP " + r.status)));
+      e.code = d.error === "ai_key_missing" ? "sampling_disabled" : d.error === "rate_limited" ? "rate_limited" : (d.error || "ai_error"); throw e; }
+    const text = d.text || ""; if (o.onText) try{ o.onText({ text }); }catch(_){}
+    return { text };
+  }
+  sample.limits = async () => ({ images: true });
+
   const downloads = {
     async save({ filename, data }){
       const blob = data instanceof Blob ? data : new Blob([data]);
@@ -267,7 +289,8 @@
         case "user": return user;
         case "assets": return assets;
         case "downloads": return downloads;
-        default: return null;   // yapay zekâ (sample) ve diğerleri bu sürümde kapalı
+        case "sample": return sample;
+        default: return null;
       }
     }
   };
