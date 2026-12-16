@@ -1761,7 +1761,9 @@ const ru = { mode:"kisi", personel:null };
 function needsResult(v){ return !v.sil && !!v.tarih && v.tarih >= SONUC_BASLANGIC && !v.sonuc; }
 function resultTag(v){
   const s=v.sonuc;
-  if(s) return `<span class="tag ${DURUM_CLS[s.durum]}">${esc(s.durum)}</span>${s.egilim?` <span class="tag ${EGILIM_CLS[s.egilim]}">${esc(s.egilim)}</span>`:""}`;
+  if(s){ const ek=s.durum==="Ertelendi"&&s.yeniTarih?` → ${fmtD(s.yeniTarih)}${s.yeniSaat?" "+s.yeniSaat:""}`:"";
+    const nt=s.durum==="İptal"&&s.iptalNedeni?` title="İptal nedeni: ${esc(s.iptalNedeni)}"`:"";
+    return `<span class="tag ${DURUM_CLS[s.durum]}"${nt}>${esc(s.durum)}${esc(ek)}</span>${s.egilim?` <span class="tag ${EGILIM_CLS[s.egilim]}">${esc(s.egilim)}</span>`:""}${s.durum==="İptal"&&s.iptalNedeni?` <span class="small muted">${esc(s.iptalNedeni)}</span>`:""}`; }
   if(needsResult(v) && v.tarih<=todayStr()) return `<span class="tag bad">Sonuç bekliyor</span>`;
   return "";
 }
@@ -1793,10 +1795,11 @@ function openSonuc(no){
       <div class="f" style="margin-top:12px"><label>Eğilim <span class="req">*</span></label>${radios("s_egilim",EGILIMLER,s.egilim)}</div>
     </div>
     <div id="s_ertele" class="grid" style="margin-top:12px">
-      <div class="f"><label>Yeni tarih <span class="muted">(verilirse yeni plan açılır)</span></label><input type="date" id="s_yeniTarih" value="${esc(s.yeniTarih||"")}" ${dis}></div>
+      <div class="f"><label>Ertelendiği gün <span class="muted">(seçilirse o güne yeni plan açılır)</span></label><input type="date" id="s_yeniTarih" value="${esc(s.yeniTarih||"")}" ${dis}></div>
       <div class="f"><label>Saat</label><input type="time" id="s_yeniSaat" value="${esc(s.yeniSaat||"")}" ${dis}></div>
       <div class="f"><label>&nbsp;</label>${s.yeniNo?`<span class="small">Açılan plan: #${s.yeniNo}</span>`:""}</div>
     </div>
+    <div id="s_iptal" class="f" style="margin-top:12px"><label>İptal nedeni <span class="req">*</span></label><textarea id="s_iptalNeden" rows="2" placeholder="Ör. Müşteri randevuyu iptal etti, yetkili yerinde değildi…" ${dis}>${esc(s.iptalNedeni||"")}</textarea></div>
     <div class="f" style="margin-top:12px"><label>Görüşme notu</label>${zmAlan("s_not", s.otomatik?"":s.notHtml, s.otomatik?"":(s.not||""), !!dis, 90)}</div>
     <div id="s_sonraki" class="grid" style="margin-top:12px">
       <div class="f span2"><label>Sonraki adım <span class="muted">(girilirse o tarihe yeni ziyaret planlanır)</span></label><input id="s_sonraki_t" value="${esc(s.sonrakiAdim||"")}" placeholder="Ör. Numune sonucu için tekrar görüşme" ${dis}></div>
@@ -1817,6 +1820,7 @@ function sonucVis(){
   $("#s_gercek").style.display = d==="Gerçekleşti" ? "" : "none";
   $("#s_sonraki").style.display = d==="Gerçekleşti" ? "" : "none";
   $("#s_ertele").style.display = d==="Ertelendi" ? "" : "none";
+  $("#s_iptal").style.display = d==="İptal" ? "" : "none";
 }
 function drawAks(ro){
   const A=editing.aks;
@@ -1856,7 +1860,11 @@ async function saveSonuc(){
   }
   if(durum==="Ertelendi"){
     s.yeniTarih=$("#s_yeniTarih").value||null; s.yeniSaat=$("#s_yeniSaat").value||null; s.yeniNo=old.yeniNo||null;
-    if(s.yeniTarih && v.tarih && s.yeniTarih<=v.tarih) return fail("Yeni tarih, ziyaret tarihinden sonra olmalı.");
+    if(s.yeniTarih && v.tarih && s.yeniTarih<=v.tarih) return fail("Ertelendiği gün, ziyaret tarihinden sonra olmalı.");
+  }
+  if(durum==="İptal"){
+    s.iptalNedeni=$("#s_iptalNeden").value.trim()||null;
+    if(!s.iptalNedeni) return fail("İptal nedeni yazılmadan kaydedilemez.");
   }
   const aks=editing.aks.filter(a=>a.metin||a.gorevId);
   if(aks.some(a=>!a.gorevId && !a.sorumlu)) return fail("Her aksiyonun sorumlusu olmalı.");
@@ -2566,7 +2574,7 @@ async function surecFromSonuc(v, s){
   if(s.egilim) patch.egilim=s.egilim;
   if(s.durum==="Gerçekleşti" && v.tarih && v.tarih<=todayStr() && v.tarih>=(sr.sonGorusme||"")) { patch.sonGorusme=v.tarih; patch.sonGorusmeNo=v.no; }
   if(s.sonrakiAdim){ patch.sonrakiAdim=s.sonrakiAdim; patch.sonrakiTarih=s.sonrakiTarih; }
-  const metin=[s.durum!=="Gerçekleşti"?s.durum:null, s.not, (v.maddeler||[]).length&&s.maddeler?maddeOzet({...v,sonuc:s}).join("; "):null].filter(Boolean).join(" · ");
+  const metin=[s.durum!=="Gerçekleşti"?s.durum+(s.iptalNedeni?" ("+s.iptalNedeni+")":s.yeniTarih?" → "+fmtD(s.yeniTarih):""):null, s.not, (v.maddeler||[]).length&&s.maddeler?maddeOzet({...v,sonuc:s}).join("; "):null].filter(Boolean).join(" · ");
   const notlar=(sr.notlar||[]).filter(n=>!(n.no===v.no && n.oto));          // aynı ziyaretin eski otomatik notunu değiştir
   if(metin) notlar.push({zaman:nowStr(), tarih:v.tarih, no:v.no, kim:v.personel, metin, egilim:s.egilim||null, oto:true});
   patch.notlar=notlar;
