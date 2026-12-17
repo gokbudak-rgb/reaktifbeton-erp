@@ -47,7 +47,8 @@ function satirFiyat(r, degerProje){
 }
 
 /* ---------- fişler ---------- */
-const fisler = () => [...UFIS.values()].filter(f=>!f.sil);
+const fisler = () => [...UFIS.values()].filter(f=>!f.sil&&!f.taslak);
+const taslaklar = () => [...UFIS.values()].filter(f=>!f.sil&&f.taslak).sort((a,b)=>(a.tarih||"").localeCompare(b.tarih||"")||(a.fisNo||"").localeCompare(b.fisNo||""));
 const fisAdet = f => (f.satirlar||[]).reduce((a,r)=>a+(Number(r.adet)||0),0);
 const fisDurus = f => (f.duruslar||[]).reduce((a,d)=>a+dkOf(d.bas,d.bit),0);
 
@@ -121,7 +122,11 @@ function renderFisler(){
   const deger=M?L.reduce((a,f)=>a+(f.satirlar||[]).reduce((b,r)=>{ const x=satirFiyat(r); return b+(x.f!=null?x.f*(Number(r.adet)||0):0); },0),0):0;
   const ed=canWrite;
   showMain(`${roNote()}<div class="filters">${donemFiltre()}<input class="search" id="u_q" placeholder="Ara: ürün, hat, ekip, fiş no…" value="${esc(U.q)}">
-      <span class="spacer"></span>${ed?`<label class="btn" style="cursor:pointer">📷 Fotoğraftan fiş<input type="file" id="u_foto" accept="image/*" capture="environment" hidden></label><button class="btn primary" id="u_yeni">+ Yeni fiş</button>`:""}</div>
+      <span class="spacer"></span>${ed?`<label class="btn" style="cursor:pointer">📷 Fotoğraftan fiş<input type="file" id="u_foto" accept="image/*" multiple hidden></label><button class="btn primary" id="u_yeni">+ Yeni fiş</button>`:""}</div>
+    ${(()=>{ const T=taslaklar(); return T.length?`<div class="card" style="margin-bottom:12px;border-color:var(--warn,#d4a017)"><h3>Onay bekleyen taslak fişler <span class="tag warn">${T.length}</span></h3>
+      <p class="small muted" style="margin-top:0">Fotoğraflardan okunan fişler. Her birini açıp fotoğrafla karşılaştırın ve kaydedin; kaydedilene kadar panele ve siparişlere yansımaz.</p>
+      <div class="tablewrap"><table><thead><tr><th class="nosort">Tarih</th><th class="nosort">Hat</th><th class="nosort">Fiş no</th><th class="nosort">Okunan ürünler</th><th class="nosort">Durum</th></tr></thead><tbody>${T.map(f=>{ const eks=(f.satirlar||[]).filter(r=>!r.urun).length;
+        return `<tr class="click" data-utas="${esc(f._id)}"><td>${f.tarih?fmtD(f.tarih):'<span class="muted">?</span>'}</td><td>${esc(f.hat||"")}</td><td class="mono small">${esc(f.fisNo||"")}</td><td class="small">${(f.satirlar||[]).map(r=>`${esc(r.ad||"?")} <b>${sayi(r.adet)}</b>`).join("<br>")||'<span class="muted">okunamadı</span>'}</td><td class="small">${f.okumaHata?'<span class="tag bad">Okunamadı</span>':eks?`<span class="tag warn">${eks} ürün listede yok</span>`:'<span class="tag info">Kontrol bekliyor</span>'}</td></tr>`; }).join("")}</tbody></table></div></div>`:""; })()}
     <div class="kpis">${tile("Fiş",L.length)}${tile("Üretilen adet",sayi(top))}${tile("Duruş süresi",fmtDk(dur),dur?()=>{ location.hash="uretimpanel"; U.ptab="durus"; }:null,dur?"warnk":"")}${M?tile("Üretim değeri",tl(Math.round(deger*100)/100)):""}</div>
     <div class="tablewrap">${L.length?`<table><thead><tr><th class="nosort">Tarih</th><th class="nosort">Hat</th><th class="nosort">Fiş no</th><th class="nosort">Ürünler</th><th class="nosort num">Adet</th><th class="nosort">Ekip</th><th class="nosort">Duruş</th>${M?'<th class="nosort num">Değer</th>':""}<th class="nosort">Giren</th></tr></thead><tbody>${L.map(f=>{
       const dg=M?(f.satirlar||[]).reduce((b,r)=>{ const x=satirFiyat(r); return b+(x.f!=null?x.f*(Number(r.adet)||0):0); },0):0;
@@ -133,7 +138,8 @@ function renderFisler(){
   bindDonem(); bindTiles();
   const q2=$("#u_q"); q2.oninput=()=>{ U.q=q2.value; clearTimeout(q2._t); q2._t=setTimeout(render,200); };
   if($("#u_yeni")) $("#u_yeni").onclick=()=>openFis(null);
-  if($("#u_foto")) $("#u_foto").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(f) fotoOku(f); };
+  if($("#u_foto")) $("#u_foto").onchange=e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length===1) fotoOku(fs[0]); else if(fs.length>1) topluFoto(fs); };
+  $$("[data-utas]").forEach(tr=>tr.onclick=()=>openFis(tr.dataset.utas));
   $$("[data-ufis]").forEach(tr=>tr.onclick=()=>openFis(tr.dataset.ufis));
 }
 
@@ -144,10 +150,10 @@ function openFis(id, preset){
   const isNew=!id; const f=isNew?{tarih:todayStr(), hat:ayar().hatlar[0]||"", ustabasi:"", ekip:"", fisNo:"", satirlar:[bosSatir()], duruslar:[], fotolar:[], ...(preset||{})}:UFIS.get(id);
   if(!f) return;
   const ro=!canEd("fis")||f.sil, dis=ro?"disabled":"";
-  FE={id, isNew, ro, f, satirlar:(f.satirlar||[]).map(r=>({...r, alanlar:{...(r.alanlar||{})}})), duruslar:(f.duruslar||[]).map(d=>({...d})), fotolar:[...(f.fotolar||[])], kaynak:f.kaynak||"form", okunan:preset&&preset._okunan};
+  FE={id, isNew, ro, f, satirlar:(f.satirlar||[]).map(r=>({...r, alanlar:{...(r.alanlar||{})}})), duruslar:(f.duruslar||[]).map(d=>({...d})), fotolar:[...(f.fotolar||[])], kaynak:f.kaynak||"form", okunan:(preset&&preset._okunan)||(f.taslak?f.okunanNot:null), taslak:!!f.taslak};
   if(!FE.satirlar.length) FE.satirlar.push(bosSatir());
   const A=ayar();
-  openDrawer(isNew?"Yeni üretim fişi":"Üretim fişi · "+fmtD(f.tarih), `
+  openDrawer(isNew?"Yeni üretim fişi":f.taslak?"Taslak fiş · kontrol edip kaydedin":"Üretim fişi · "+fmtD(f.tarih), `
     ${FE.okunan?`<div class="notice info small">${esc(FE.okunan)}</div>`:""}
     <div class="grid">
       <div class="f"><label>Tarih <span class="req">*</span></label><input type="date" id="uf_tarih" value="${esc(f.tarih||"")}" ${dis}></div>
@@ -252,11 +258,11 @@ async function kaydetFis(){
   const o={tarih, hat, fisNo, ustabasi:$("#uf_usta").value.trim()||null, ekip:$("#uf_ekip").value.trim()||null, not:$("#uf_not").value.trim()||null,
     satirlar:S.map(r=>{ const u=URUN.get(r.urun); const al={}; for(const a of fisAlanlar()){ const v=(r.alanlar||{})[a.k]; if(v!=null&&v!=="") al[a.k]=v; } return {urun:r.urun, ad:u?u.ad:r.ad, kod:u&&u.kod||null, birim:u&&u.birim||"adet", alanlar:al, adet:Number(r.adet), siparis:r.siparis||null, kalem:r.siparis?Number(r.kalem):null}; }),
     duruslar:Dr.map(d=>({neden:d.neden, bas:d.bas||null, bit:d.bit||null, dk:dkOf(d.bas,d.bit), aciklama:d.aciklama||null})),
-    fotolar:FE.fotolar, kaynak:FE.kaynak, sil:false};
+    fotolar:FE.fotolar, kaynak:FE.kaynak, sil:false, taslak:false, okunanNot:null, okumaHata:null};
   const btn=$("#uf_kaydet"); btn.disabled=true; btn.textContent="Kaydediliyor…";
   try{
     if(FE.isNew){ const ref=db.collection("uretimFis").doc(); await putDoc("uretimFis/"+ref.id, stamp({...o, girenAd:whoAmI()},true)); }
-    else { const cur={...UFIS.get(FE.id)}; delete cur._id; await putDoc("uretimFis/"+FE.id, stamp({...cur,...o},false)); }
+    else { const cur={...UFIS.get(FE.id)}; delete cur._id; if(FE.taslak){ o.girenAd=whoAmI(); o.onaylayan=myId; o.onayZaman=nowStr(); } await putDoc("uretimFis/"+FE.id, stamp({...cur,...o},false)); }
     toast(`Üretim fişi kaydedildi · ${sayi(o.satirlar.reduce((a,r)=>a+r.adet,0))} adet`); closeDrawer();
   }catch(e){ fail(writeErr(e)); btn.disabled=false; btn.textContent="Kaydet"; }
 }
@@ -269,16 +275,12 @@ const FIS_PROMPT=`Bu bir beton ürün fabrikasının elle doldurulmuş "HATTI G�
  "duruslar":[{"neden":"DURUŞ NEDENİ satırının adı","bas":"SS:DD veya null","bit":"SS:DD veya null","aciklama":"..."}],
  "toplamAdet":sayı veya null, "not":"okunamayan ya da şüpheli yerler için kısa not veya null"}
 Kurallar: Boş satırları ve boş duruş satırlarını alma; yalnız saat veya açıklama yazılmış duruşları al. Üstü çizili yazıyı yok say. Ø işaretini koru. Rakamları dikkatle oku. Uydurma; okunamayanı null bırak.`;
-async function fotoOku(file){
-  openDrawer("Fotoğraftan üretim fişi", `<div id="fo_d"><div class="notice info small">Fotoğraf yükleniyor…</div></div>`, `<button class="btn" id="fo_k">Kapat</button>`);
-  $("#fo_k").onclick=closeDrawer;
-  const durum=(t,c)=>{ const e=$("#fo_d"); if(e) e.innerHTML=`<div class="notice ${c||"info"} small">${esc(t)}</div>`; };
-  let foto=null, blob=null;
-  try{ blob=await raResim(file); const up=await assets.upload(new File([blob], file.name||"fis.jpg", {type:blob.type||"image/jpeg"}), {type:blob.type||"image/jpeg"}); foto=up.id; }
-  catch(e){ durum("Fotoğraf yüklenemedi: "+writeErr(e),"warn"); return; }
-  const sample=await getSample();
-  if(!sample){ openFis(null,{fotolar:[foto], kaynak:"foto", _okunan:"Yapay zekâ bu sürümde kapalı; fotoğraf fişe eklendi, bilgileri elle girin."}); return; }
-  durum("Yapay zekâ fişi okuyor… (10–30 sn)");
+/** Bir fotoğrafı yükler ve okur. Dönen: {foto, preset} — preset openFis'e verilebilir; hata varsa preset._hata dolu */
+async function fotoCoz(file, sample){
+  const blob=await raResim(file);
+  const up=await assets.upload(new File([blob], file.name||"fis.jpg", {type:blob.type||"image/jpeg"}), {type:blob.type||"image/jpeg"});
+  const foto=up.id;
+  if(!sample) return {foto, preset:{fotolar:[foto], kaynak:"foto", _hata:"Yapay zekâ kapalı", _okunan:"Yapay zekâ bu sürümde kapalı; fotoğraf fişe eklendi, bilgileri elle girin."}};
   try{
     const {text}=await sample(FIS_PROMPT,{images:[blob], cache:false});
     const J=jsonCikar(text);
@@ -291,11 +293,47 @@ async function fotoOku(file){
     const N=A.durus; const duruslar=(J.duruslar||[]).filter(d=>d&&(d.bas||d.bit||d.aciklama)).map(d=>({neden:N.find(n=>nrm(n)===nrm(d.neden||""))||(d.neden?"Diğer":""), bas:d.bas||"", bit:d.bit||"", aciklama:d.aciklama||""}));
     const top=satirlar.reduce((a,r)=>a+(Number(r.adet)||0),0);
     const notlar=[`Fotoğraftan okundu: ${satirlar.length} ürün satırı, toplam ${sayi(top)} adet.`, J.toplamAdet&&Number(J.toplamAdet)!==top?`Dikkat: fişte yazan toplam ${J.toplamAdet}, satırların toplamı ${top}.`:"", satirlar.some(r=>!r.urun)?"Listede bulunamayan ürünler kırmızıyla işaretli.":"", J.not?("Yapay zekâ notu: "+J.not):"", "Lütfen bilgileri fotoğrafla karşılaştırıp kaydedin."].filter(Boolean).join(" ");
-    openFis(null,{tarih:/^\d{4}-\d{2}-\d{2}$/.test(J.tarih||"")?J.tarih:todayStr(), hat:hat||(J.hat?"":A.hatlar[0]), fisNo:J.fisNo||"", ustabasi:J.ustabasi||"", ekip:J.ekip||"", satirlar:satirlar.length?satirlar:[bosSatir()], duruslar, fotolar:[foto], kaynak:"foto", _okunan:notlar});
+    return {foto, preset:{tarih:/^\d{4}-\d{2}-\d{2}$/.test(J.tarih||"")?J.tarih:"", hat:hat||(J.hat?"":A.hatlar[0]), fisNo:J.fisNo||"", ustabasi:J.ustabasi||"", ekip:J.ekip||"", satirlar:satirlar.length?satirlar:[bosSatir()], duruslar, fotolar:[foto], kaynak:"foto", _okunan:notlar}};
   }catch(e){
     const m={rate_limited:"Çok sık istek; biraz sonra tekrar deneyin.",sampling_disabled:e.message}[e&&e.code];
-    openFis(null,{fotolar:[foto], kaynak:"foto", _okunan:"Fotoğraf okunamadı ("+(m||e.message||e)+"). Fotoğraf fişe eklendi, bilgileri elle girin."});
+    return {foto, preset:{fotolar:[foto], kaynak:"foto", _hata:m||String(e.message||e), _okunan:"Fotoğraf okunamadı ("+(m||e.message||e)+"). Fotoğraf fişe eklendi, bilgileri elle girin."}};
   }
+}
+async function fotoOku(file){
+  openDrawer("Fotoğraftan üretim fişi", `<div id="fo_d"><div class="notice info small">Fotoğraf yükleniyor ve okunuyor… (10–30 sn)</div></div>`, `<button class="btn" id="fo_k">Kapat</button>`);
+  $("#fo_k").onclick=closeDrawer;
+  try{ const {preset}=await fotoCoz(file, await getSample()); if(!preset.tarih) preset.tarih=todayStr(); openFis(null, preset); }
+  catch(e){ const el=$("#fo_d"); if(el) el.innerHTML=`<div class="notice warn small">Fotoğraf yüklenemedi: ${esc(writeErr(e))}</div>`; }
+}
+/** Çok sayıda fotoğraf: her biri okunur ve taslak fiş olarak kaydedilir */
+let TOPLU_CALISIYOR=false;
+async function topluFoto(files){
+  if(TOPLU_CALISIYOR){ toast("Önceki toplu yükleme sürüyor."); return; }
+  files=files.filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic)$/i.test(f.name));
+  if(!files.length){ toast("Fotoğraf seçilmedi."); return; }
+  if(files.length>150 && !(await confirmDlg(`${files.length} fotoğraf seçildi. Hepsi sırayla okunacak; bu uzun sürebilir. Devam edilsin mi?`,"Devam"))) return;
+  const sample=await getSample();
+  if(!sample && !(await confirmDlg("Yapay zekâ şu an kapalı (API anahtarı tanımlı değil). Fotoğraflar okunmadan, boş taslak fiş olarak yüklensin mi?","Yükle"))) return;
+  TOPLU_CALISIYOR=true; let ok=0, hata=0; const bas=Date.now();
+  openDrawer("Toplu fotoğraf yükleme", `<div id="tf_d"></div><div class="progress"><i id="tf_bar" style="width:0%"></i></div><div id="tf_l" class="small" style="margin-top:10px;max-height:50vh;overflow:auto"></div>`, `<button class="btn" id="tf_k">Arka planda sürsün, kapat</button>`);
+  $("#tf_k").onclick=closeDrawer;
+  const yaz=(i,f)=>{ const d=$("#tf_d"); if(d) d.innerHTML=`<div class="notice info small"><b>${i} / ${files.length}</b> · ${esc(f||"")} · başarılı ${ok}, sorunlu ${hata}${i>1?` · kalan yaklaşık ${Math.ceil((Date.now()-bas)/(i-1)*(files.length-i+1)/60000)} dk`:""}</div>`; const b=$("#tf_bar"); if(b) b.style.width=Math.round(100*(i-1)/files.length)+"%"; };
+  const satir=t=>{ const l=$("#tf_l"); if(l) l.insertAdjacentHTML("beforeend",`<div>${t}</div>`); };
+  for(const [k,f] of files.entries()){
+    yaz(k+1, f.name);
+    try{
+      const {preset:p}=await fotoCoz(f, sample);
+      const ref=db.collection("uretimFis").doc();
+      await putDoc("uretimFis/"+ref.id, stamp({tarih:p.tarih||null, hat:p.hat||null, fisNo:p.fisNo||null, ustabasi:p.ustabasi||null, ekip:p.ekip||null, not:null,
+        satirlar:(p.satirlar||[]).filter(r=>r.urun||r.ad||r.adet).map(r=>({urun:r.urun||null, ad:r.ad||"", alanlar:r.alanlar||{}, adet:Number(r.adet)||0, siparis:r.siparis||null, kalem:r.siparis?Number(r.kalem):null})),
+        duruslar:p.duruslar||[], fotolar:p.fotolar, kaynak:"foto", taslak:true, okunanNot:p._okunan||null, okumaHata:p._hata||null, dosyaAdi:f.name, sil:false},true));
+      if(p._hata){ hata++; satir(`⚠ ${esc(f.name)}: ${esc(p._hata)}`); } else { ok++; satir(`✓ ${esc(f.name)}: ${p.fisNo?"fiş "+esc(p.fisNo)+" · ":""}${p.tarih?fmtD(p.tarih)+" · ":""}${(p.satirlar||[]).map(r=>esc(r.ad)+" "+sayi(r.adet)).join(", ")}`); }
+    }catch(e){ hata++; satir(`✗ ${esc(f.name)}: ${esc(writeErr(e))}`); }
+  }
+  TOPLU_CALISIYOR=false;
+  const d=$("#tf_d"); if(d) d.innerHTML=`<div class="notice ${hata?"warn":"info"} small"><b>Bitti.</b> ${ok} fiş okundu${hata?`, ${hata} fotoğraf okunamadı (boş taslak olarak eklendi)`:""}. Taslaklar Günlük üretim fişleri ekranının üstünde; her birini kontrol edip kaydedin.</div>`;
+  const b=$("#tf_bar"); if(b) b.style.width="100%";
+  toast(`Toplu yükleme bitti: ${ok} okundu${hata?`, ${hata} sorunlu`:""}`); render();
 }
 function fotoUrunBul(r){
   const ad=nrm(r.urunAdi||""), olcu=nrm(r.olcu||""); let best=null, bs=0;

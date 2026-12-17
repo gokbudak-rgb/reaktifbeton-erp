@@ -4773,7 +4773,7 @@ const UFIS = new Map(), URUN = new Map(), URUNAYAR = new Map(), URUNMALI = new M
 const SIP_BIRIM = ["adet","m","m²","m³","ton","takım"];
 const SIP_DURUM_CLS = {"Üretim bekliyor":"info","Üretimde":"warn","Sevkiyatta":"warn","Tamamlandı":"ok","İptal":"gecmis"};
 const ur = { tab:"siparisler", q:"", durum:"acik", sorumlu:"" };
-function sipFisUretim(sid, i){ let t=0; for(const f of UFIS.values()){ if(f.sil) continue; for(const r of (f.satirlar||[])) if(r.siparis===sid && Number(r.kalem)===i) t+=Number(r.adet)||0; } return t; }
+function sipFisUretim(sid, i){ let t=0; for(const f of UFIS.values()){ if(f.sil||f.taslak) continue; for(const r of (f.satirlar||[])) if(r.siparis===sid && Number(r.kalem)===i) t+=Number(r.adet)||0; } return t; }
 function sipKalem(s){ return (s.kalemler||[]).map((k,i)=>{ const U=(s.uretimLog||[]).filter(l=>l.i===i).reduce((a,l)=>a+(Number(l.miktar)||0),0)+sipFisUretim(s._id,i);
   const V=(s.sevkiyatlar||[]).filter(x=>x.durum==="Yapıldı").reduce((a,x)=>a+((x.kalemler||[]).filter(k2=>k2.i===i).reduce((b,k2)=>b+(Number(k2.miktar)||0),0)),0);
   const P=(s.sevkiyatlar||[]).filter(x=>x.durum!=="Yapıldı").reduce((a,x)=>a+((x.kalemler||[]).filter(k2=>k2.i===i).reduce((b,k2)=>b+(Number(k2.miktar)||0),0)),0);
