@@ -60,13 +60,13 @@ const uAd = u => u ? UR().urunEtiket(u) : "—";
 
 const S2={tab:"stok", q:"", sadece:"", sevkD:"acik"};
 function renderStok(){
-  const tabs=[["stok","Stok"],["sevk","Sevkiyatlar ve irsaliye"],["hareket","Sayım ve düzeltme"],["qr","QR etiket"]];
+  const tabs=[["stok","Stok"],["sevk","Sevkiyatlar ve irsaliye"],["sefer","Sefer planı"],["hareket","Sayım ve düzeltme"],["qr","QR etiket"]];
   const head=`<div class="tabs">${tabs.map(([k,l])=>`<a href="#" data-s2t="${k}" class="${S2.tab===k?"on":""}">${l}</a>`).join("")}</div>`;
   let body="";
-  if(S2.tab==="stok") body=stokEkrani(); else if(S2.tab==="sevk") body=sevkEkrani(); else if(S2.tab==="hareket") body=hareketEkrani(); else body=qrEkrani();
+  if(S2.tab==="stok") body=stokEkrani(); else if(S2.tab==="sevk") body=sevkEkrani(); else if(S2.tab==="sefer") body=seferEkrani(); else if(S2.tab==="hareket") body=hareketEkrani(); else body=qrEkrani();
   showMain(head+body);
   $$("[data-s2t]").forEach(a=>a.onclick=e=>{ e.preventDefault(); S2.tab=a.dataset.s2t; render(); });
-  bindStok();
+  bindStok(); if(S2.tab==="sefer") bindSefer();
 }
 function stokEkrani(){
   const {L, eslesmeyen}=stokHesap(); const q=trLow(S2.q).trim(); const {R}=UR().aileRenk();
@@ -215,7 +215,10 @@ function fireSekme(L){
   const {R}=UR().aileRenk(); const tip=new Map(), ned=new Map(); let A=0, F=0; const X=[];
   for(const f of L) for(const r of f.satirlar||[]){ const a=Number(r.adet)||0, fi=Number(r.fire)||0; A+=a; F+=fi; const t=UR().tipOf(r); const o=tip.get(t)||{a:0,f:0}; o.a+=a; o.f+=fi; tip.set(t,o); if(fi){ ned.set(r.fireNeden||"Diğer",(ned.get(r.fireNeden||"Diğer")||0)+fi); X.push({f,r}); } }
   const oran=(f,a)=>a+f?(f/(a+f)*100).toLocaleString("tr",{maximumFractionDigits:1})+"%":"—";
-  return `<div class="kpis">${tile("Sağlam üretim",sayi(A))}${tile("Fire / hatalı",sayi(F),null,F?"warnk":"")}${tile("Fire oranı",oran(F,A))}</div>
+  const NP=[...ned.entries()].sort((a,b)=>b[1]-a[1]); let kum=0;
+  const pareto=F?`<div class="card" style="margin-bottom:12px"><h3>Hata Pareto'su <span class="small muted">· fireyi en çok hangi neden doğuruyor</span></h3><div class="uvwrap">${UR().svgYatay(NP.map(([n,v])=>{ kum+=v; return {ad:n, vals:[v], tt:`<b>${esc(n)}</b><div>${sayi(v)} adet · %${Math.round(v/F*100)}</div><div>Birikimli %${Math.round(kum/F*100)}</div>`}; }),["var(--us2)"],{aria:"Fire nedenleri Pareto", fmt:v=>sayi(v)+" adet"})}</div>
+    <p class="small muted" style="margin:6px 0 0">${(()=>{ let k=0, n=0; for(const [,v] of NP){ k+=v; n++; if(k/F>=0.8) break; } return `Fire'nin %80'i ${n} nedenden geliyor: ${NP.slice(0,n).map(x=>esc(x[0])).join(", ")}.`; })()}</p></div>`:"";
+  return `<div class="kpis">${tile("Sağlam üretim",sayi(A))}${tile("Fire / hatalı",sayi(F),null,F?"warnk":"")}${tile("Fire oranı",oran(F,A))}${tile("İlk seferde doğru",A+F?(A/(A+F)*100).toLocaleString("tr",{maximumFractionDigits:1})+"%":"—")}</div>${pareto}
     ${!F?`<div class="notice info small">Bu dönemde fire girilmemiş. Fiş formunda her ürün satırına <b>Fire / hatalı adet</b> ve <b>Fire nedeni</b> girilebilir; buradaki rapor o kayıtlardan oluşur.</div>`:""}
     <div class="cols2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px">
       <div class="card"><h3>Ürün tipine göre fire</h3><div class="tablewrap"><table><thead><tr><th class="nosort">Tip</th><th class="nosort num">Sağlam</th><th class="nosort num">Fire</th><th class="nosort num">Oran</th></tr></thead><tbody>${[...tip.entries()].sort((a,b)=>b[1].f-a[1].f||b[1].a-a[1].a).map(([t,o])=>`<tr><td><i class="usw" style="background:${R.get(t)||"var(--us0)"}"></i>${esc(t)}</td><td class="num">${sayi(o.a)}</td><td class="num">${o.f?`<b>${sayi(o.f)}</b>`:""}</td><td class="num">${oran(o.f,o.a)}</td></tr>`).join("")}</tbody></table></div></div>
@@ -263,6 +266,106 @@ window.UR2 = { terminRiski, fireSekme, ekipSekme, karlilikSekme, durusAnaliz,
   bind(){ $$("[data-u2sip]").forEach(tr=>tr.onclick=()=>openSiparis(tr.dataset.u2sip)); $$("[data-u2fis]").forEach(tr=>tr.onclick=()=>UR().openFis(tr.dataset.u2fis));
     if($("#u2mk")) $("#u2mk").onclick=async()=>{ const cur={...((URUNMALI.get("maliyet")||{}).f||{})}; $$("[data-u2m]").forEach(i=>{ const [id,k]=i.dataset.u2m.split("|"); const o={...(cur[id]||{})}; o[k]=i.value===""?null:Number(i.value); cur[id]=o; });
       try{ await putDoc("urunMali/maliyet",{f:cur, zaman:nowStr(), yazan:myId}); toast("Maliyetler kaydedildi"); }catch(e){ toast(writeErr(e)); } }; } };
+
+
+/* ================= Kalıp planlama ================= */
+const KP={tab:"plan"};
+function kaliplar(){ const a=URUNAYAR.get("kalip"); return ((a&&a.kaliplar)||[]).filter(k=>!k.sil); }
+async function kalipYaz(L){ await putDoc("urunAyar/kalip",{kaliplar:L, zaman:nowStr(), yazan:myId}); }
+function kalipPlan(){
+  const K=kaliplar().filter(k=>k.aktif!==false&&Number(k.goz)>0&&Number(k.dokum)>0).map(k=>({...k, cap:Number(k.goz)*Number(k.dokum), bos:todayStr(), isler:[]}));
+  const isler=[]; const kalipsiz=[];
+  for(const s of SIPARIS.values()){ if(s.sil||s.iptal||!sipAcik(s)) continue;
+    for(const k of sipKalem(s)){ if(k.kalanUretim<=0) continue; const uid=kalemUrunId(s,k.i); const x={s,k,uid,u:uid&&URUN.get(uid)}; if(!uid||!K.some(m=>(m.urunler||[]).includes(uid))) kalipsiz.push(x); else isler.push(x); } }
+  isler.sort((a,b)=>(a.s.termin||"9999").localeCompare(b.s.termin||"9999")||a.s._id.localeCompare(b.s._id));
+  const ilkIsGunu=d=>{ let x=d; while(!UR().hedefGunu(x)) x=addDays(x,1); return x; };
+  for(const x of isler){ const C=K.filter(m=>(m.urunler||[]).includes(x.uid));
+    let en=null; for(const m of C){ const bas=ilkIsGunu(m.bos); const gun=Math.ceil(x.k.kalanUretim/m.cap); const bit=UR().isGunuEkle(bas, gun-1); if(!en||bit<en.bit) en={m,bas,bit,gun}; }
+    x.m=en.m; x.bas=en.bas; x.bit=en.bit; x.gun=en.gun; x.gecikir=!!(x.s.termin&&x.bit>x.s.termin); en.m.isler.push(x); en.m.bos=addDays(en.bit,1); }
+  return {K, isler, kalipsiz};
+}
+function gantt(K){
+  const t=todayStr(); const son=K.reduce((m,k)=>k.isler.reduce((a,x)=>x.bit>a?x.bit:a,m),addDays(t,14)); const n=Math.min(120,Math.round((parseD(son)-parseD(t))/864e5)+2);
+  const lw=170, W=Math.max(UR().U?900:900, lw+n*14), rh=30, H=24+K.length*rh+6; const x=d=>lw+Math.round((parseD(d)-parseD(t))/864e5)*((W-lw)/n);
+  const renkler=new Map(); let ri=0; const rk=id=>{ if(!renkler.has(id)) renkler.set(id,`var(--us${(ri++%8)+1})`); return renkler.get(id); };
+  let s=`<svg class="uvsvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Kalıp planı">`;
+  for(let i=0;i<n;i+=7){ const d=addDays(t,i); s+=`<line x1="${x(d)}" x2="${x(d)}" y1="18" y2="${H}" class="gl"/><text x="${x(d)+3}" y="12" class="ax">${fmtD(d).slice(0,5)}</text>`; }
+  K.forEach((k,i)=>{ const y=24+i*rh; s+=`<text x="${lw-8}" y="${y+18}" class="ax lab" text-anchor="end">${esc(k.ad.slice(0,24))}</text>`;
+    for(const j of k.isler){ const x1=x(j.bas), x2=x(addDays(j.bit,1)); s+=`<rect x="${x1}" y="${y+4}" width="${Math.max(3,x2-x1-2)}" height="${rh-10}" rx="4" fill="${rk(j.s._id)}" opacity=".9"/>${x2-x1>60?`<text x="${x1+5}" y="${y+18}" font-size="11" fill="#fff">${esc(j.s._id.slice(-3))} ${esc(sayi(j.k.kalanUretim))}</text>`:""}<rect x="${x1}" y="${y}" width="${Math.max(3,x2-x1)}" height="${rh}" class="hit" data-tt="${esc(`<b>${j.s._id}</b> ${j.s.baslik||""}<div>${j.k.urun}: ${sayi(j.k.kalanUretim)} adet</div><div>${fmtD(j.bas)} – ${fmtD(j.bit)} (${j.gun} iş günü)</div><div>Termin: ${j.s.termin?fmtD(j.s.termin):"—"}${j.gecikir?" · gecikir":""}</div>`)}"/>`;
+      if(j.s.termin){ const xt=x(addDays(j.s.termin,1)); if(xt>lw&&xt<W) s+=`<line x1="${xt}" x2="${xt}" y1="${y+2}" y2="${y+rh-2}" stroke="${j.gecikir?"#c62828":"var(--ink)"}" stroke-width="2"/>`; } } });
+  return s+"</svg>";
+}
+function renderKalip(){
+  const ed=canEd("urun");
+  const head=`<div class="tabs">${[["plan","Kalıp planı"],["liste","Kalıplar"]].map(([k,l])=>`<a href="#" data-kpt="${k}" class="${KP.tab===k?"on":""}">${l}</a>`).join("")}</div>`;
+  let body="";
+  if(KP.tab==="liste"){
+    const L=kaliplar();
+    body=`<div class="filters"><span class="small muted">Her kalıbın hangi ürünleri döktüğü, göz sayısı (bir dökümde kaç adet) ve günde kaç döküm yapıldığı.</span><span class="spacer"></span>${ed?`<button class="btn primary" id="kpyeni">+ Kalıp ekle</button>`:""}</div>
+      <div class="tablewrap"><table><thead><tr><th class="nosort">Kalıp</th><th class="nosort">Hat</th><th class="nosort">Ürünler</th><th class="nosort num">Göz</th><th class="nosort num">Günlük döküm</th><th class="nosort num">Günlük kapasite</th><th class="nosort">Durum</th></tr></thead><tbody>${L.map(k=>`<tr class="click" data-kp="${esc(k.id)}"><td><b>${esc(k.ad)}</b></td><td>${esc(k.hat||"")}</td><td class="small">${(k.urunler||[]).map(id=>esc(uAd(URUN.get(id)))).join("<br>")}</td><td class="num">${sayi(k.goz)}</td><td class="num">${sayi(k.dokum)}</td><td class="num"><b>${sayi(Number(k.goz)*Number(k.dokum))}</b> adet</td><td>${k.aktif===false?'<span class="tag gecmis">Pasif</span>':'<span class="tag ok">Aktif</span>'}</td></tr>`).join("")||`<tr><td colspan="7" class="muted">Henüz kalıp girilmemiş.</td></tr>`}</tbody></table></div>`;
+  } else {
+    const P=kalipPlan(); const gec=P.isler.filter(x=>x.gecikir).length;
+    body=!kaliplar().length?`<div class="notice warn">Plan için önce <a href="#" data-kpt2="liste">Kalıplar</a> sekmesinden kalıpları girin: hangi ürünü döktüğü, göz sayısı ve günlük döküm sayısı.</div>`:
+    `<div class="kpis">${tile("Planlanan iş",String(P.isler.length))}${tile("Termini aşacak",String(gec),null,gec?"warnk":"")}${tile("Kalıbı olmayan kalem",String(P.kalipsiz.length),null,P.kalipsiz.length?"warnk":"")}${tile("Aktif kalıp",String(P.K.length))}</div>
+     <div class="notice info small">Açık siparişlerin üretilmemiş kalemleri, termin sırasıyla o ürünü döken ve en erken bitirecek kalıba yerleştirilir (pazartesi–cumartesi). Kapasite = göz × günlük döküm. Dikey çizgi termindir; kırmızıysa iş termini aşıyor.</div>
+     <div class="card"><h3>Kalıp takvimi</h3><div class="uvwrap">${gantt(P.K)}</div></div>
+     <div class="card"><h3>İş listesi</h3><div class="tablewrap"><table><thead><tr><th class="nosort">Sipariş</th><th class="nosort">Kalem</th><th class="nosort num">Kalan</th><th class="nosort">Kalıp</th><th class="nosort">Başlangıç</th><th class="nosort">Bitiş</th><th class="nosort">Termin</th><th class="nosort">Durum</th></tr></thead><tbody>${P.isler.map(x=>`<tr class="click" data-u2sip="${esc(x.s._id)}"><td class="small"><b>${esc(x.s._id)}</b> ${esc(x.s.baslik||"")}</td><td>${esc(x.k.urun)}</td><td class="num">${sayi(x.k.kalanUretim)}</td><td>${esc(x.m.ad)}</td><td>${fmtD(x.bas)}</td><td>${fmtD(x.bit)}</td><td>${x.s.termin?fmtD(x.s.termin):"—"}</td><td>${x.gecikir?'<span class="tag bad">Gecikir</span>':'<span class="tag ok">Yetişir</span>'}</td></tr>`).join("")}</tbody></table></div></div>
+     ${P.kalipsiz.length?`<div class="card"><h3>Kalıbı tanımlı olmayan kalemler</h3><p class="small muted">Sipariş kaleminde ürün seçili değil ya da bu ürünü döken kalıp girilmemiş.</p><div class="tablewrap"><table><thead><tr><th class="nosort">Sipariş</th><th class="nosort">Kalem</th><th class="nosort">Ürün</th><th class="nosort num">Kalan</th><th class="nosort">Termin</th></tr></thead><tbody>${P.kalipsiz.map(x=>`<tr class="click" data-u2sip="${esc(x.s._id)}"><td class="small"><b>${esc(x.s._id)}</b> ${esc(x.s.baslik||"")}</td><td>${esc(x.k.urun)}</td><td class="small">${x.u?esc(uAd(x.u)):'<span class="muted">eşleşmedi</span>'}</td><td class="num">${sayi(x.k.kalanUretim)}</td><td>${x.s.termin?fmtD(x.s.termin):"—"}</td></tr>`).join("")}</tbody></table></div></div>`:""}`;
+  }
+  showMain(head+body); UR().ttBagla();
+  $$("[data-kpt],[data-kpt2]").forEach(a=>a.onclick=e=>{ e.preventDefault(); KP.tab=a.dataset.kpt||a.dataset.kpt2; render(); });
+  $$("[data-u2sip]").forEach(tr=>tr.onclick=()=>openSiparis(tr.dataset.u2sip));
+  if($("#kpyeni")) $("#kpyeni").onclick=()=>kalipForm(null);
+  $$("[data-kp]").forEach(tr=>tr.onclick=()=>kalipForm(tr.dataset.kp));
+}
+function kalipForm(id){
+  const ed=canEd("urun"); const L=kaliplar(); const k=L.find(x=>x.id===id)||{aktif:true, urunler:[], goz:1, dokum:1}; const dis=ed?"":"disabled";
+  const U2=[...URUN.values()].filter(u=>!u.sil).sort((a,b)=>uAd(a).localeCompare(uAd(b),"tr")); const hatlar=((URUNAYAR.get("genel")||{}).hatlar)||["Reaktif hattı","Taş hattı"];
+  openDrawer(id?"Kalıp · "+k.ad:"Yeni kalıp", `<div class="grid">
+    <div class="f span2"><label>Kalıp adı <span class="req">*</span></label><input id="kp_ad" value="${esc(k.ad||"")}" placeholder="Ör. Ø680 kapak kalıbı 1" ${dis}></div>
+    <div class="f"><label>Hat</label><select id="kp_hat" ${dis}><option value="">—</option>${hatlar.map(h=>`<option${k.hat===h?" selected":""}>${esc(h)}</option>`).join("")}</select></div>
+    <div class="f"><label>Göz sayısı (bir dökümde adet)</label><input type="number" min="1" id="kp_goz" value="${esc(k.goz??1)}" ${dis}></div>
+    <div class="f"><label>Günlük döküm sayısı</label><input type="number" min="0.1" step="0.1" id="kp_dok" value="${esc(k.dokum??1)}" ${dis}></div>
+    <div class="f"><label>Durum</label><select id="kp_akt" ${dis}><option value="1">Aktif</option><option value="0"${k.aktif===false?" selected":""}>Pasif (bakımda / kullanılmıyor)</option></select></div>
+    <div class="f span3"><label>Bu kalıpta dökülen ürünler</label><div style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px">${U2.map(u=>`<label style="display:flex;gap:8px;align-items:center;padding:3px 0;font-weight:400"><input type="checkbox" data-kpu="${esc(u._id)}" ${(k.urunler||[]).includes(u._id)?"checked":""} ${dis}> ${esc(uAd(u))}</label>`).join("")}</div></div>
+    <div class="f span3"><label>Not</label><input id="kp_not" value="${esc(k.not||"")}" ${dis}></div></div><div class="err" id="e_err"></div>`,
+    `${ed?`<button class="btn primary" id="kp_k">Kaydet</button>`:""}<button class="btn" id="kp_v">Kapat</button><span class="spacer"></span>${ed&&id?`<button class="btn danger" id="kp_s">Sil</button>`:""}`);
+  $("#kp_v").onclick=closeDrawer;
+  if($("#kp_k")) $("#kp_k").onclick=async()=>{ const ad=$("#kp_ad").value.trim(); if(!ad){ $("#e_err").textContent="Kalıp adı girin."; return; }
+    const o={...k, id:k.id||("k"+Date.now().toString(36)), ad, hat:$("#kp_hat").value||null, goz:Number($("#kp_goz").value)||1, dokum:Number($("#kp_dok").value)||1, aktif:$("#kp_akt").value==="1", urunler:$$("[data-kpu]").filter(c=>c.checked).map(c=>c.dataset.kpu), not:$("#kp_not").value.trim()||null};
+    if(!o.urunler.length){ $("#e_err").textContent="En az bir ürün seçin."; return; }
+    try{ const N=kaliplar().filter(x=>x.id!==o.id); N.push(o); await kalipYaz(N); toast("Kalıp kaydedildi"); closeDrawer(); }catch(e){ $("#e_err").textContent=writeErr(e); } };
+  if($("#kp_s")) $("#kp_s").onclick=async()=>{ if(!(await confirmDlg("Kalıp silinsin mi?","Sil"))) return; try{ await kalipYaz(kaliplar().filter(x=>x.id!==id)); toast("Silindi"); closeDrawer(); }catch(e){ toast(writeErr(e)); } };
+}
+
+/* ================= Sefer planı ================= */
+const SF={gun:7, kap:25};
+function seferEkrani(){
+  const t=todayStr(), bit=addDays(t,SF.gun-1); const {L:stk}=stokHesap(); const stokM=new Map(stk.map(o=>[o.id,o.stok]));
+  const S=tumSevk().filter(o=>o.x.durum!=="Yapıldı"&&o.x.tarih&&o.x.tarih<=bit).sort((a,b)=>a.x.tarih.localeCompare(b.x.tarih));
+  const eksikAg=new Set(); const ayrilan=new Map();
+  const yuk=S.map(o=>{ const c=D.byKod.get(o.s.cari)||{}; let kg=0, eks=false; const K=(o.x.kalemler||[]).filter(k=>Number(k.miktar)>0).map(k=>{ const uid=kalemUrunId(o.s,k.i); const u=uid&&URUN.get(uid); const ag=u&&Number(u.agirlik)>0?Number(u.agirlik):null; if(!ag){ eks=true; if(uid) eksikAg.add(uid); } kg+=(ag||0)*Number(k.miktar);
+      const once=ayrilan.get(uid)||0; const st=uid?(stokM.get(uid)||0)-once:0; if(uid) ayrilan.set(uid, once+Number(k.miktar)); return {k, uid, u, ag, hazir:uid?st>=Number(k.miktar):null}; });
+    return {...o, c, kg, eks, K, hazir:K.every(x=>x.hazir)}; });
+  const gunler=new Map(); for(const y of yuk){ const d=y.x.tarih<t?t:y.x.tarih; if(!gunler.has(d)) gunler.set(d,[]); gunler.get(d).push(y); }
+  const kapKg=SF.kap*1000;
+  const seferler=[...gunler.entries()].map(([d,L])=>{ const iller=new Map(); for(const y of L){ const k=y.c.il||"—"; if(!iller.has(k)) iller.set(k,[]); iller.get(k).push(y); }
+    const tir=[]; for(const [il,Y] of iller){ let cur=null; for(const y of Y.sort((a,b)=>b.kg-a.kg)){ if(!cur||cur.kg+y.kg>kapKg){ cur={il, kg:0, Y:[]}; tir.push(cur); } cur.kg+=y.kg; cur.Y.push(y); } }
+    return {d, tir, gecmis:L.some(y=>y.x.tarih<t)}; });
+  const ed=canEd("urun");
+  return `<div class="filters"><label>Önümüzdeki <select id="sfg">${[3,7,14,30].map(n=>`<option${SF.gun===n?" selected":""} value="${n}">${n} gün</option>`).join("")}</select></label><label>Araç kapasitesi <select id="sfk">${[10,15,20,25,27].map(n=>`<option${SF.kap===n?" selected":""} value="${n}">${n} ton</option>`).join("")}</select></label><span class="spacer"></span><button class="btn" id="sfyaz">🖨️ Sefer listesini yazdır</button></div>
+    <div class="notice info small">Planlanan (yapılmamış) sevkiyatlar tarihe ve ile göre gruplanır; aynı ile gidenler araç kapasitesine göre tırlara bölünür. Ağırlık, ürün kartındaki <b>birim ağırlık (kg)</b> × adetten hesaplanır. “Hazır” sütunu stokta yeterli ürün olup olmadığını gösterir (önceki sevkiyatlar sırayla düşülerek). Tarihi geçmiş ama yapılmamış sevkiyatlar bugüne alınır.</div>
+    ${eksikAg.size?`<div class="card"><h3>Ağırlığı girilmemiş ürünler</h3><div class="tablewrap"><table><thead><tr><th class="nosort">Ürün</th><th class="nosort">Birim ağırlık (kg)</th></tr></thead><tbody>${[...eksikAg].map(id=>`<tr><td>${esc(uAd(URUN.get(id)))}</td><td>${ed?`<input type="number" min="0" step="0.1" data-sfag="${esc(id)}" style="width:110px">`:"—"}</td></tr>`).join("")}</tbody></table></div></div>`:""}
+    <div id="sfliste">${seferler.map(g=>`<div class="rgun"><h4>${esc(gunOf(g.d))} <span class="muted small">${fmtD(g.d)}</span><span class="tag info">${g.tir.length} sefer</span>${g.gecmis?'<span class="tag bad">gecikmiş sevkiyat var</span>':""}</h4>
+      ${g.tir.map((tr,i)=>`<div class="rdur"><span class="n">${i+1}</span><div class="t"><b>${esc(tr.il)}</b> · ${(tr.kg/1000).toLocaleString("tr",{maximumFractionDigits:1})} ton <span class="small muted">(%${Math.round(tr.kg/kapKg*100)} dolu)</span>
+        ${tr.Y.map(y=>`<div class="small" style="margin-top:3px"><a href="#" data-s2sip="${esc(y.s._id)}">${esc(y.s._id)}</a> ${esc(y.c.unvan||"")} — ${y.K.map(z=>`${esc(((y.s.kalemler||[])[z.k.i]||{}).urun||"?")} <b>${sayi(z.k.miktar)}</b>${z.hazir===false?' <span class="tag bad">stok yetmiyor</span>':z.hazir?' <span class="tag ok">hazır</span>':""}`).join(", ")}${y.eks?' <span class="tag warn">ağırlık eksik</span>':""}</div>`).join("")}</div></div>`).join("")}</div>`).join("")||`<div class="empty">Önümüzdeki ${SF.gun} gün için planlanmış sevkiyat yok. Sevkiyatlar siparişin içinden planlanır.</div>`}</div>`;
+}
+function bindSefer(){
+  if($("#sfg")) $("#sfg").onchange=e=>{ SF.gun=Number(e.target.value); render(); };
+  if($("#sfk")) $("#sfk").onchange=e=>{ SF.kap=Number(e.target.value); render(); };
+  $$("[data-sfag]").forEach(i=>i.onchange=async()=>{ if(i.value==="") return; try{ await updDoc("urun/"+i.dataset.sfag,{agirlik:Number(i.value)}); toast("Ağırlık kaydedildi"); }catch(e){ toast(writeErr(e)); } });
+  if($("#sfyaz")) $("#sfyaz").onclick=()=>{ const w=window.open("","_blank"); if(!w){ toast("Açılır pencere engellendi."); return; } w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Sefer listesi</title><style>body{font:13px Arial,sans-serif;margin:16mm}.rgun{border:1px solid #999;border-radius:6px;padding:8px 10px;margin-bottom:10px}.rdur{display:flex;gap:8px;padding:6px 0;border-top:1px solid #ddd}.n{font-weight:bold}.tag{border:1px solid #999;border-radius:8px;padding:0 5px;font-size:11px}a{color:#000;text-decoration:none}button{float:right}@media print{button{display:none}}</style></head><body><button onclick="print()">Yazdır</button><h2>REAKTİF BETON · Sefer listesi</h2>${$("#sfliste").innerHTML}</body></html>`); w.document.close(); };
+}
 
 /* ================= Hızlı fiş girişi (ustabaşı) ================= */
 function renderHizli(){
@@ -391,7 +494,7 @@ function renderKalite(){
 window.renderUretim2 = function(v){
   resetTiles();
   if(!window.UR){ showMain(`<div class="empty">Yükleniyor…</div>`); return; }
-  if(v==="stok") renderStok(); else if(v==="hizlifis") renderHizli(); else if(v==="kalitekontrol") renderKalite(); else renderSirket();
+  if(v==="stok") renderStok(); else if(v==="hizlifis") renderHizli(); else if(v==="kalitekontrol") renderKalite(); else if(v==="kalip") renderKalip(); else renderSirket();
   bindTiles();
 };
 })();
