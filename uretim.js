@@ -120,11 +120,12 @@ function donemAraligi(){
     case "30": return [addDays(t,-29), t];
     case "90": return [addDays(t,-89), t];
     case "yil": return [t.slice(0,4)+"-01-01", t];
+    case "tum": { const T=[...UFIS.values()].filter(f=>!f.sil&&f.tarih).map(f=>f.tarih).sort(); return [T[0]&&T[0]<t?T[0]:t, T.length&&T[T.length-1]>t?T[T.length-1]:t]; }
     case "ozel": return [U.bas||t, U.bit||t];
   }
   return [t,t];
 }
-const DONEMLER=[["bugun","Bugün"],["dun","Dün"],["hafta","Bu hafta"],["gecenhafta","Geçen hafta"],["ay","Bu ay"],["gecenay","Geçen ay"],["30","Son 30 gün"],["90","Son 90 gün"],["yil","Bu yıl"],["ozel","Tarih aralığı"]];
+const DONEMLER=[["bugun","Bugün"],["dun","Dün"],["hafta","Bu hafta"],["gecenhafta","Geçen hafta"],["ay","Bu ay"],["gecenay","Geçen ay"],["30","Son 30 gün"],["90","Son 90 gün"],["yil","Bu yıl"],["tum","Tümü"],["ozel","Tarih aralığı"]];
 function donemFiltre(){
   const [b,e]=donemAraligi();
   return `<select id="u_donem">${DONEMLER.map(([k,l])=>`<option value="${k}"${U.donem===k?" selected":""}>${l}</option>`).join("")}</select>
