@@ -95,6 +95,14 @@ css.textContent=`
 .usec h4{margin:14px 0 6px;font-size:13px}
 tr.sel td{background:var(--accent-soft)}
 .card+.card{margin-top:12px}
+.uocg{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:4px 24px;margin-top:8px}
+.uoc h4{margin:12px 0 6px;font-size:13px}
+.uocr{display:grid;grid-template-columns:18px 150px 1fr auto;grid-template-rows:auto auto;gap:0 8px;align-items:center;padding:5px 4px;border-radius:6px}
+.uocr:hover{background:var(--line2)}
+.uocn{color:var(--muted);font-size:12px}.uocd{font-size:13px}
+.uocb{height:8px;background:var(--line2);border-radius:4px;overflow:hidden}.uocb i{display:block;height:100%;background:var(--us1);border-radius:4px}
+.uoct{grid-column:2/-1}
+.kpi .small{display:block;margin-top:2px}
 `;
 document.head.appendChild(css);
 
@@ -417,7 +425,7 @@ function renderPanel(){
   if(!tabs.some(t=>t[0]===U.ptab)) U.ptab="genel";
   let body="";
   if(U.ptab==="genel"){
-    body=grafikGenel(L,b,e,M,dp)+`
+    body=grafikGenel(L,b,e,M,dp)+oneCikanlar(L,b,e)+`
       <div class="card"><h3>Günlere göre</h3><div class="tablewrap"><table><thead><tr><th class="nosort">Gün</th><th class="nosort num">Fiş</th><th class="nosort num">Adet</th><th class="nosort num">Çalışma</th><th class="nosort num">Saat başına</th>${M?'<th class="nosort num">Değer</th>':""}<th class="nosort">Ürünler</th></tr></thead><tbody>${G.filter(([,v])=>v.adet).reverse().map(([d,v])=>{ const fs=L.filter(f=>f.tarih===d);
         const ur=new Map(); for(const f of fs) for(const r of f.satirlar||[]) ur.set(r.ad,(ur.get(r.ad)||0)+(Number(r.adet)||0));
         const oz=ozet(fs); return `<tr class="click" data-ugun="${d}"><td>${fmtD(d)} <span class="muted small">${esc(gunOf(d))}</span></td><td class="num">${fs.length}</td><td class="num"><b>${sayi(v.adet)}</b></td><td class="num">${oz.cal?fmtDk(oz.net)+(oz.sFis<fs.length?' <span class="small muted">('+oz.sFis+'/'+fs.length+' fiş)</span>':""):'<span class="muted">—</span>'}</td><td class="num">${oz.saat!=null?ond(oz.saat,1):'<span class="muted">—</span>'}</td>${M?`<td class="num">${tl(Math.round(v.deger*100)/100)}</td>`:""}<td class="small">${[...ur.entries()].map(([a,n])=>esc(a)+" "+sayi(n)).join(" · ")}</td></tr>`; }).join("")||`<tr><td colspan="7" class="muted">Bu dönemde üretim yok.</td></tr>`}</tbody></table></div></div>`;
@@ -594,6 +602,51 @@ function grafikGenel(L, b, e, M, dp){
     <p class="small muted" style="margin:6px 0 0">Üzerine gelince ayrıntı görünür; tıklayınca o ${hafta?"haftanın":"günün"} fişleri açılır.${hafta?" Dönem 3 aydan uzun olduğu için haftalık gösteriliyor.":""} Pazar günleri gri zeminli. Kesikli çizgi, üretim yapılan ${hafta?"haftaların":"günlerin"} ortalaması.</p></div>`;
 }
 
+
+/* ---------- Öne çıkanlar: en çok / en az üretilen günler ---------- */
+function oneCikanlar(L, b, e){
+  if(!L.length) return "";
+  const {R}=aileRenk(); const bugun=todayStr(); const son=e>bugun?bugun:e;
+  const G=new Map(); for(const f of L){ if(!G.has(f.tarih)) G.set(f.tarih,[]); G.get(f.tarih).push(f); }
+  const D=[...G.entries()].map(([d,fs])=>({d, fs, o:ozet(fs), tip:tipToplam(fs)}));
+  const gl=d=>`${fmtD(d)} <span class="muted small">${esc(gunOf(d))}</span>`;
+  const enTip=x=>{ const E=Object.entries(x.tip).sort((a,c)=>c[1]-a[1]); return E.length?E[0]:null; };
+  const liste=(baslik, X, deger, fm, not, olcek)=>{ const mx=olcek||Math.max(1,...X.map(deger));
+    return `<div class="uoc"><h4>${baslik}</h4>${X.length?X.map((x,i)=>{ const t=enTip(x); return `<div class="uocr click" data-ugun="${x.d}"><span class="uocn">${i+1}</span><span class="uocd">${gl(x.d)}</span><span class="uocb"><i style="width:${Math.max(2,Math.round(deger(x)/mx*100))}%"></i></span><b class="num">${fm(deger(x))}</b>${t?`<span class="small muted uoct"><i class="usw" style="background:${R.get(t[0])||"var(--us0)"}"></i>${esc(t[0])} ${sayi(t[1])}</span>`:""}</div>`; }).join(""):`<div class="muted small">${not||"Veri yok."}</div>`}</div>`; };
+  const n=Math.min(5, Math.max(1, Math.floor(D.length/2)));
+  const cok=D.slice().sort((x,y)=>y.o.adet-x.o.adet).slice(0,5);
+  const az=D.slice().sort((x,y)=>x.o.adet-y.o.adet).slice(0,D.length>5?5:n);
+  const hiz=D.filter(x=>x.o.saat!=null).sort((x,y)=>y.o.saat-x.o.saat).slice(0,5);
+  const dur=D.filter(x=>x.o.dur>0).sort((x,y)=>y.o.dur-x.o.dur).slice(0,5);
+  // haftalar
+  const H=new Map(); for(const x of D){ const m=mondayOf(x.d); const h=H.get(m)||{m, adet:0, gun:0}; h.adet+=x.o.adet; h.gun++; H.set(m,h); }
+  const HL=[...H.values()].sort((x,y)=>y.adet-x.adet);
+  // üretim yapılmayan iş günleri (pazar hariç)
+  const bos=[]; for(let d=b; d<=son; d=addDays(d,1)){ if(gunNo(d)!==0 && !G.has(d)) bos.push(d); if(bos.length>200) break; }
+  const top=D.reduce((a,x)=>a+x.o.adet,0), ort=top/D.length;
+  const ustu=D.filter(x=>x.o.adet>=ort).length;
+  const tipTop={}; for(const x of D) for(const [k,v] of Object.entries(x.tip)) tipTop[k]=(tipTop[k]||0)+v;
+  const tt=Object.entries(tipTop).sort((a,c)=>c[1]-a[1]);
+  const kart=(lab,val,alt,ugun)=>`<div class="kpi${ugun?" kclick":""}"${ugun?` data-ugun="${ugun}"`:""}><b>${val}</b><span>${lab}</span>${alt?`<span class="small muted">${alt}</span>`:""}</div>`;
+  return `<div class="card"><h3>Öne çıkanlar <span class="small muted">· seçili dönem</span></h3>
+    <div class="kpis">
+      ${kart("En çok üretilen gün", sayi(cok[0].o.adet)+" adet", `${fmtD(cok[0].d)} ${gunOf(cok[0].d)}`, cok[0].d)}
+      ${kart("En az üretilen gün", sayi(az[0].o.adet)+" adet", `${fmtD(az[0].d)} ${gunOf(az[0].d)} · üretim yapılan günler içinde`, az[0].d)}
+      ${kart("Üretim günü ortalaması", sayi(Math.round(ort))+" adet", `${D.length} günün ${ustu}'i ortalamanın üstünde`)}
+      ${HL.length>1?kart("En çok üretilen hafta", sayi(HL[0].adet)+" adet", `${fmtD(HL[0].m)} haftası · ${HL[0].gun} gün`):""}
+      ${tt.length?kart("En çok üretilen tip", esc(tt[0][0]), `${sayi(tt[0][1])} adet · toplamın %${Math.round(tt[0][1]/top*100)}'i`):""}
+      ${kart("Üretim yapılmayan iş günü", String(bos.length), bos.length?"Pazar hariç; aşağıda listelendi":"Pazar hariç her gün üretim var")}
+    </div>
+    <div class="uocg">
+      ${liste("En çok üretilen günler", cok, x=>x.o.adet, v=>sayi(v)+" adet")}
+      ${liste("En az üretilen günler", az, x=>x.o.adet, v=>sayi(v)+" adet", "", cok[0].o.adet)}
+      ${liste("Saatte en çok üretilen günler", hiz, x=>x.o.saat, v=>ond(v,1)+" /saat", "Çalışma saati girilmiş fiş yok.")}
+      ${liste("En çok duruş olan günler", dur, x=>x.o.dur, v=>fmtDk(v), "Bu dönemde duruş girilmemiş.")}
+    </div>
+    ${HL.length>1?`<div class="uoc"><h4>Haftalar <span class="small muted">· en çoktan en aza</span></h4><div class="tablewrap"><table class="small"><thead><tr><th class="nosort">Hafta</th><th class="nosort num">Üretim günü</th><th class="nosort num">Adet</th><th class="nosort num">Gün başına</th></tr></thead><tbody>${HL.map(h=>`<tr><td>${fmtD(h.m)} – ${fmtD(addDays(h.m,6))}</td><td class="num">${h.gun}</td><td class="num"><b>${sayi(h.adet)}</b></td><td class="num">${sayi(Math.round(h.adet/h.gun))}</td></tr>`).join("")}</tbody></table></div></div>`:""}
+    ${bos.length?`<div class="uoc"><h4>Üretim fişi olmayan iş günleri <span class="small muted">· ${bos.length} gün, pazar hariç</span></h4><div class="small">${bos.map(d=>`${fmtD(d).slice(0,5)} ${GUN_KISA[gunNo(d)]}`).join(" · ")}</div><p class="small muted" style="margin:4px 0 0">Bu günlerde üretim yapılmamış olabilir ya da fişi henüz girilmemiş olabilir (taslak fişler sayılmaz).</p></div>`:""}
+  </div>`;
+}
 /* ---------- Karşılaştır ---------- */
 function ayListesi(){ const s=new Set(); for(const f of fisler()) if(!U.hat||f.hat===U.hat) s.add(f.tarih.slice(0,7)); return [...s].sort(); }
 function grafikAylar(M){
