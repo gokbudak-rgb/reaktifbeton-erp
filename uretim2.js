@@ -27,9 +27,9 @@ css.textContent=`
 .qrl{border:1px dashed var(--line);border-radius:8px;padding:10px;display:flex;gap:10px;align-items:center;background:#fff;color:#111}
 .qrl svg,.qrl img{width:96px;height:96px;flex:none}
 .qrl .t{font-size:12px;line-height:1.35}.qrl .t b{font-size:13.5px}
-.u2off{position:fixed;left:50%;transform:translateX(-50%);bottom:76px;z-index:39;background:var(--plan);color:var(--plan-ink);border:1px solid rgba(160,120,0,.3);border-radius:999px;padding:6px 14px;font-size:13px;box-shadow:var(--shadow);display:none}
+.u2off{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nfb,60px) + 74px);z-index:39;background:var(--plan);color:var(--plan-ink);border:1px solid rgba(160,120,0,.3);border-radius:999px;padding:6px 14px;font-size:13px;box-shadow:var(--shadow);display:none}
 .u2off.on{display:block}
-@media (min-width:761px){ .u2off{bottom:16px} }
+@media (min-width:761px){ .u2off{bottom:calc(var(--nfb,60px) + 8px)} }
 `;
 document.head.appendChild(css);
 

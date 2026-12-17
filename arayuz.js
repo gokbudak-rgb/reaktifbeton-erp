@@ -27,6 +27,11 @@ header .btn.ib{min-width:38px;padding:6px 9px;font-size:16px;line-height:1.2}
 @media (min-width:761px) and (max-width:1380px){ .gbtn{padding:6px 6px} .gbtn .gi{display:none} #gsearch{width:120px} }
 @media (min-width:761px) and (max-width:1050px){ header .bar{flex-wrap:wrap} #kimBtn{max-width:110px} }
 tr.click:focus-visible td{background:var(--accent-soft)}
+/* Netlify rozeti (sağ alt, ~180×40 px, sayfaya ait değil, gizlenemez): üstüne denk gelen öğeleri kaydır */
+:root{--nfb:60px}
+main{padding-bottom:calc(var(--nfb) + 24px)}
+.dfoot{padding-right:210px}
+.toast{bottom:calc(var(--nfb) + 10px)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
 /* ---------- mobil ---------- */
@@ -38,7 +43,9 @@ tr.click:focus-visible td{background:var(--accent-soft)}
   .gsw{display:none}
   header.srch .gsw{display:block;position:absolute;left:8px;right:8px;top:100%;background:var(--panel);padding:8px;border-bottom:1px solid var(--line);box-shadow:var(--shadow)}
   header.srch #gsearch{width:100%;font-size:16px;padding:10px}
-  main{padding:12px 10px 96px}
+  main{padding:12px 10px calc(130px + env(safe-area-inset-bottom))}
+  .dfoot{padding:10px 12px calc(var(--nfb) + 6px + env(safe-area-inset-bottom));flex-wrap:wrap}
+  .toast{left:12px;right:12px;max-width:none;bottom:calc(var(--nfb) + 74px + env(safe-area-inset-bottom))}
   input,select,textarea{font-size:16px!important}
   .btn{min-height:40px}.btn.sm{min-height:34px;padding:5px 10px}
   .filters{gap:8px;padding:8px}
@@ -85,7 +92,7 @@ tr.click:focus-visible td{background:var(--accent-soft)}
   #main table.mcard tr.total{border-left-color:var(--accent)}
 
   /* alt çubuk */
-  #mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:38;background:var(--panel);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+  #mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:38;background:var(--panel);border-top:1px solid var(--line);padding:4px 4px calc(var(--nfb) + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.06)}
   #mbar a,#mbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px;min-height:50px;border:0;background:none;color:var(--muted);text-decoration:none;font-size:10.5px;font-weight:500;border-radius:8px;position:relative;cursor:pointer;line-height:1.15;text-align:center}
   #mbar .bi{font-size:20px;line-height:1.2}
   #mbar a.on{color:var(--accent);background:var(--accent-soft)}
@@ -98,7 +105,7 @@ tr.click:focus-visible td{background:var(--accent-soft)}
   #mmenu.on{transform:none}
   .mmh{display:flex;align-items:center;gap:8px;padding:12px 12px 10px;border-bottom:1px solid var(--line)}
   .mmh .who{flex:1;min-width:0}.mmh .who b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .mmb{flex:1;overflow:auto;padding:8px 8px 20px;-webkit-overflow-scrolling:touch}
+  .mmb{flex:1;overflow:auto;padding:8px 8px calc(var(--nfb) + 20px);-webkit-overflow-scrolling:touch}
   .mmfav{display:flex;flex-wrap:wrap;gap:6px;padding:4px 4px 10px}
   .mmfav a{border:1px solid var(--line);border-radius:999px;padding:6px 12px;text-decoration:none;color:var(--ink);font-size:13px}
   .mmfav a.on{border-color:var(--accent);color:var(--accent)}
