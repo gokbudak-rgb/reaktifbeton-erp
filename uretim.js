@@ -10,6 +10,7 @@
 (function(){
 "use strict";
 
+const FIRE_NEDEN=["Kırık","Çatlak","Ölçü hatası","Yüzey / döküm hatası","Kalıp hatası","Kür / priz sorunu","Diğer"];
 const AYAR0 = {
   alanlar:[{k:"olcu",ad:"Ölçü",tip:"metin",fis:true},{k:"renk",ad:"Renk",tip:"metin",fis:true},{k:"kalinlik",ad:"Kalınlık",tip:"metin",fis:true}],
   hatlar:["Reaktif hattı","Taş hattı"],
@@ -155,6 +156,7 @@ function bindDonem(){
 }
 function donemFisleri(){ const [b,e]=donemAraligi(); return fisler().filter(f=>f.tarih>=b && f.tarih<=e && (!U.hat || f.hat===U.hat)); }
 
+window.UR = { fisler:()=>fisler(), fisAdet:f=>fisAdet(f), fisDurus:f=>fisDurus(f), tipOf:r=>tipOf(r), aileRenk:()=>aileRenk(), satirFiyat:(r,d)=>satirFiyat(r,d), listeFiyat:id=>listeFiyat(id), urunEtiket:u=>urunEtiket(u), fisAlanlar:()=>fisAlanlar(), openFis:(id,p)=>openFis(id,p), fotoOku:()=>{ const i=document.createElement("input"); i.type="file"; i.accept="image/*"; i.capture="environment"; i.onchange=()=>{ if(i.files[0]) fotoOku(i.files[0]); }; i.click(); }, svgYigin:(c,k,r,o)=>svgYigin(c,k,r,o), svgYatay:(r,c,o)=>svgYatay(r,c,o), efsane:L=>efsane(L), ttBagla:()=>ttBagla(), sayi:n=>sayi(n), ond:(v,n)=>ond(v,n), fmtDk:d=>fmtDk(d), dkOf:(a,b)=>dkOf(a,b), ozet:L=>ozet(L), isGunuEkle:(d,n)=>isGunuEkle(d,n), hedefGunu:d=>hedefGunu(d), donemFiltre:()=>donemFiltre(), bindDonem:()=>bindDonem(), donemAraligi:()=>donemAraligi(), U, FIRE_NEDEN, durumTag:p=>durumTag(p), degisim:(a,b)=>degisim(a,b), ayAd:k=>ayAd(k), kisaSayi:v=>kisaSayi(v), mali:()=>mali() };
 window.renderUretimModul = function(v){
   resetTiles();
   if(v==="uretimfis") renderFisler();
@@ -256,6 +258,8 @@ function cizSatirlar(){
           ${yok?`<div class="small" style="margin-top:3px"><span class="err" style="display:inline">“${esc(r.ad)}” ürün listesinde yok.</span> ${canEd("urun")&&!FE.ro?`<a href="#" data-sekle="${i}">Ürünlere ekle</a>`:"Yöneticiye bildirin."}</div>`:""}</div>
         ${AL.map(a=>{ const v=(r.alanlar||{})[a.k]??(u&&u.alanlar?u.alanlar[a.k]:"")??""; return `<div><label>${esc(a.ad)}</label>${a.tip==="secim"&&(a.secenek||[]).length?`<select data-sa="${i}|${esc(a.k)}" ${dis}>${opt(uniq((a.secenek||[]).concat(v?[v]:[])),v,"—")}</select>`:`<input data-sa="${i}|${esc(a.k)}" ${a.tip==="sayi"?'type="number" step="any"':""} value="${esc(v)}" ${dis}>`}</div>`; }).join("")}
         <div><label>Adet <span class="req">*</span>${u&&u.birim&&u.birim!=="adet"?` (${esc(u.birim)})`:""}</label><input type="number" min="0" step="any" data-sn="${i}" value="${esc(r.adet??"")}" ${dis}></div>
+        <div><label>Fire / hatalı adet</label><input type="number" min="0" step="1" data-sf="${i}" value="${esc(r.fire??"")}" placeholder="0" ${dis}></div>
+        <div><label>Fire nedeni</label><select data-sfn="${i}" ${dis}>${opt(uniq(FIRE_NEDEN.concat(r.fireNeden?[r.fireNeden]:[])),r.fireNeden||"","—")}</select></div>
         <div class="wide"><label>Proje / sipariş kalemi</label><select data-sp="${i}" ${dis}>${projeSecenek(r,u)}</select></div>
       </div></div>`; }).join("");
   const top=FE.satirlar.reduce((a,r)=>a+(Number(r.adet)||0),0); $("#uf_top").innerHTML=top?`Toplam: <b>${sayi(top)}</b>`:"";
@@ -272,6 +276,8 @@ function cizSatirlar(){
 function okuSatirlar(){
   $$("#uf_sat [data-sa]").forEach(x=>{ const [i,k]=x.dataset.sa.split("|"); const r=FE.satirlar[Number(i)]; if(r){ r.alanlar=r.alanlar||{}; r.alanlar[k]=x.value.trim(); } });
   $$("#uf_sat [data-sn]").forEach(x=>{ const r=FE.satirlar[Number(x.dataset.sn)]; if(r) r.adet=x.value===""?"":Number(x.value); });
+  $$("#uf_sat [data-sf]").forEach(x=>{ const r=FE.satirlar[Number(x.dataset.sf)]; if(r) r.fire=x.value===""?null:Number(x.value); });
+  $$("#uf_sat [data-sfn]").forEach(x=>{ const r=FE.satirlar[Number(x.dataset.sfn)]; if(r) r.fireNeden=x.value||null; });
   $$("#uf_sat [data-sp]").forEach(x=>{ const r=FE.satirlar[Number(x.dataset.sp)]; if(!r) return; if(x.value){ const [s,k]=x.value.split("|"); r.siparis=s; r.kalem=Number(k); } else { r.siparis=null; r.kalem=null; } });
 }
 function cizDurus(){
@@ -310,7 +316,7 @@ async function kaydetFis(){
   const fisNo=$("#uf_no").value.trim()||null;
   if(fisNo){ const ayni=fisler().find(x=>x._id!==FE.id && x.fisNo===fisNo && x.hat===hat); if(ayni && !(await confirmDlg(`${fisNo} numaralı fiş ${fmtD(ayni.tarih)} tarihinde zaten girilmiş. Yine de kaydedilsin mi?`,"Kaydet"))) return; }
   const o={tarih, hat, fisNo, ustabasi:$("#uf_usta").value.trim()||null, ekip:$("#uf_ekip").value.trim()||null, not:$("#uf_not").value.trim()||null,
-    satirlar:S.map(r=>{ const u=URUN.get(r.urun); const al={}; for(const a of fisAlanlar()){ const v=(r.alanlar||{})[a.k]; if(v!=null&&v!=="") al[a.k]=v; } return {urun:r.urun, ad:u?u.ad:r.ad, kod:u&&u.kod||null, birim:u&&u.birim||"adet", alanlar:al, adet:Number(r.adet), siparis:r.siparis||null, kalem:r.siparis?Number(r.kalem):null}; }),
+    satirlar:S.map(r=>{ const u=URUN.get(r.urun); const al={}; for(const a of fisAlanlar()){ const v=(r.alanlar||{})[a.k]; if(v!=null&&v!=="") al[a.k]=v; } return {urun:r.urun, ad:u?u.ad:r.ad, kod:u&&u.kod||null, birim:u&&u.birim||"adet", alanlar:al, adet:Number(r.adet), fire:Number(r.fire)>0?Number(r.fire):null, fireNeden:Number(r.fire)>0?(r.fireNeden||"Diğer"):null, siparis:r.siparis||null, kalem:r.siparis?Number(r.kalem):null}; }),
     calisma:cb&&ce?{bas:cb, bit:ce, dk:dkOf(cb,ce)}:null,
     duruslar:Dr.map(d=>({neden:d.neden, bas:d.bas||null, bit:d.bit||null, dk:dkOf(d.bas,d.bit), aciklama:d.aciklama||null})),
     fotolar:FE.fotolar, kaynak:FE.kaynak, sil:false, taslak:false, okunanNot:null, okumaHata:null};
@@ -437,7 +443,7 @@ function renderPanel(){
   const AL=fisAlanlar();
   const drillX=(t,xs)=>openDrill(t, xs.map(x=>({label:`${fmtD(x.f.tarih)} · ${x.f.hat||""} · ${x.r.ad} × ${sayi(x.adet)}`, sub:[x.r.siparis?sipAd(SIPARIS.get(x.r.siparis)||{_id:x.r.siparis}):"Projesiz", M&&x.fiyat!=null?`${x.kaynak==="proje"?"proje":"liste"} fiyatı ${tl(x.fiyat)} → ${tl(Math.round(x.deger*100)/100)}`:"", x.f.fisNo?"fiş "+x.f.fisNo:""].filter(Boolean).join(" · "), open:()=>openFis(x.f._id)})));
   const sipListe=[...SIPARIS.values()].filter(s=>!s.sil&&!s.iptal).sort((a,b)=>b._id.localeCompare(a._id));
-  const tabs=[["genel","Genel bakış"],["hedef","Hedefler"],["karsi","Ay ve gün karşılaştır"],["tip","Ürün tipleri ve hız"],["urun","Ürün bazında"],["proje","Proje bazında"],["bagla","Projeye bağla"],["hat","Hat bazında"],["durus","Duruşlar"]];
+  const tabs=[["genel","Genel bakış"],["hedef","Hedefler"],["karsi","Ay ve gün karşılaştır"],["tip","Ürün tipleri ve hız"],["urun","Ürün bazında"],["proje","Proje bazında"],["bagla","Projeye bağla"],["risk","Termin riski"],["fire","Fire"],["ekip","Ekip"],...(M?[["karlilik","Kârlılık"]]:[]),["hat","Hat bazında"],["durus","Duruşlar"]];
   if(!tabs.some(t=>t[0]===U.ptab)) U.ptab="genel";
   let body="";
   if(U.ptab==="genel"){
@@ -449,6 +455,10 @@ function renderPanel(){
   } else if(U.ptab==="karsi"){
     const sub=U.ksub||"ay";
     body=`<div class="usub">${[["ay","Aylar"],["gun","İki gün"],["hg","Haftanın günleri"]].map(([k,l])=>`<button class="btn sm${sub===k?" primary":""}" data-uks="${k}">${l}</button>`).join("")}</div>`+(sub==="ay"?grafikAylar(M):sub==="gun"?grafikGunler(M):grafikHaftaGunu(L));
+  } else if(U.ptab==="risk"&&window.UR2){ body=window.UR2.terminRiski();
+  } else if(U.ptab==="fire"&&window.UR2){ body=window.UR2.fireSekme(L);
+  } else if(U.ptab==="ekip"&&window.UR2){ body=window.UR2.ekipSekme(L);
+  } else if(U.ptab==="karlilik"&&window.UR2){ body=window.UR2.karlilikSekme(L,dp);
   } else if(U.ptab==="hedef"){
     body=renderHedef(b,e);
   } else if(U.ptab==="bagla"){
@@ -467,7 +477,7 @@ function renderPanel(){
     body=`<div class="tablewrap"><table><thead><tr><th class="nosort">Hat</th><th class="nosort num">Fiş</th><th class="nosort num">Adet</th>${M?'<th class="nosort num">Değer</th>':""}<th class="nosort num">Duruş</th></tr></thead><tbody>${[...byH.entries()].sort((a,b)=>adetSira(a[1].adet,b[1].adet)).map(([h,o])=>`<tr><td><b>${esc(h)}</b></td><td class="num">${o.fis.size}</td><td class="num"><b>${sayi(o.adet)}</b></td>${M?`<td class="num">${tl(Math.round(o.deger*100)/100)}</td>`:""}<td class="num">${fmtDk(L.filter(f=>(f.hat||"—")===h).reduce((a,f)=>a+fisDurus(f),0))}</td></tr>`).join("")||`<tr><td colspan="5" class="muted">Bu dönemde üretim yok.</td></tr>`}</tbody></table></div>`;
   } else {
     const DL=[...byD.entries()].sort((a,b)=>b[1].dk-a[1].dk||b[1].n-a[1].n);
-    body=`<div class="tablewrap"><table><thead><tr><th class="nosort">Duruş nedeni</th><th class="nosort num">Kez</th><th class="nosort num">Toplam süre</th><th class="nosort">Son açıklamalar</th></tr></thead><tbody>${DL.map(([k,o],i)=>`<tr class="click" data-udr="${i}"><td><b>${esc(k)}</b></td><td class="num">${o.n}</td><td class="num">${fmtDk(o.dk)}</td><td class="small">${esc(o.L.map(x=>x.d.aciklama).filter(Boolean).slice(-3).join(" · "))}</td></tr>`).join("")||`<tr><td colspan="4" class="muted">Bu dönemde duruş girilmemiş.</td></tr>`}</tbody></table></div>`;
+    body=(window.UR2?window.UR2.durusAnaliz(L):"")+`<div class="tablewrap"><table><thead><tr><th class="nosort">Duruş nedeni</th><th class="nosort num">Kez</th><th class="nosort num">Toplam süre</th><th class="nosort">Son açıklamalar</th></tr></thead><tbody>${DL.map(([k,o],i)=>`<tr class="click" data-udr="${i}"><td><b>${esc(k)}</b></td><td class="num">${o.n}</td><td class="num">${fmtDk(o.dk)}</td><td class="small">${esc(o.L.map(x=>x.d.aciklama).filter(Boolean).slice(-3).join(" · "))}</td></tr>`).join("")||`<tr><td colspan="4" class="muted">Bu dönemde duruş girilmemiş.</td></tr>`}</tbody></table></div>`;
     window.__uDL=DL;
   }
   showMain(`<div class="filters">${donemFiltre()}${M?`<label class="small">Değerleme: <select id="u_deger"><option value="">Satırdaki proje, yoksa liste fiyatı</option>${sipListe.map(s=>`<option value="${esc(s._id)}"${dp===s._id?" selected":""}>Tümü bu projenin fiyatıyla: ${esc(sipAd(s))}</option>`).join("")}</select></label>`:""}
@@ -483,7 +493,7 @@ function renderPanel(){
   if($("#u_gsw")) $("#u_gsw").onclick=e=>{ e.preventDefault(); U.gdeger=!U.gdeger; render(); };
   ttBagla();
   $$("[data-ugrp]").forEach(x=>x.onclick=()=>{ U.grup=x.dataset.ugrp; render(); });
-  $$("[data-udon]").forEach(tr=>tr.onclick=()=>{ const k=tr.dataset.udon, F=grupFn(grupSec(b,e)); const fs=L.filter(f=>F.key(f.tarih)===k); openDrill("Üretim fişleri · "+F.uzun(k), fs.sort((x,y)=>x.tarih.localeCompare(y.tarih)).map(f=>({label:`${fmtD(f.tarih)} · ${f.hat||""} · ${sayi(fisAdet(f))} adet${f.fisNo?" · fiş "+f.fisNo:""}`, sub:(f.satirlar||[]).map(r=>r.ad+" "+sayi(r.adet)).join(", "), open:()=>openFis(f._id)}))); }); if(U.ptab==="bagla") bindBagla(); if(U.ptab==="hedef") bindHedef();
+  $$("[data-udon]").forEach(tr=>tr.onclick=()=>{ const k=tr.dataset.udon, F=grupFn(grupSec(b,e)); const fs=L.filter(f=>F.key(f.tarih)===k); openDrill("Üretim fişleri · "+F.uzun(k), fs.sort((x,y)=>x.tarih.localeCompare(y.tarih)).map(f=>({label:`${fmtD(f.tarih)} · ${f.hat||""} · ${sayi(fisAdet(f))} adet${f.fisNo?" · fiş "+f.fisNo:""}`, sub:(f.satirlar||[]).map(r=>r.ad+" "+sayi(r.adet)).join(", "), open:()=>openFis(f._id)}))); }); if(U.ptab==="bagla") bindBagla(); if(U.ptab==="hedef") bindHedef(); if(window.UR2) window.UR2.bind();
   $$("[data-uks]").forEach(x=>x.onclick=()=>{ U.ksub=x.dataset.uks; render(); });
   $$("[data-uay]").forEach(x=>x.onchange=()=>{ const a=x.dataset.uay; let S=(U.aylar||[]).slice(); if(x.checked){ S.push(a); if(S.length>6){ S.sort(); S.shift(); } } else S=S.filter(y=>y!==a); if(!S.length) S=[a]; U.aylar=S; render(); });
   const gG=()=>uretimGunleri();

@@ -240,5 +240,6 @@ document.addEventListener("keydown", e=>{
   if(dd && (e.key==="ArrowDown"||e.key==="ArrowUp")){ const L=[...dd.querySelectorAll(".dd a")]; if(!dd.classList.contains("open")){ dd.querySelector(".gbtn").click(); }
     e.preventDefault(); const i=L.indexOf(document.activeElement); const n=e.key==="ArrowDown"?(i+1)%L.length:(i<=0?L.length-1:i-1); setTimeout(()=>L[n]&&L[n].focus(),0); }
 });
+if("serviceWorker" in navigator && location.protocol==="https:") window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 document.addEventListener("click", e=>{ if(header&&header.classList.contains("srch")&&!e.target.closest(".gsw")&&!e.target.closest(".msrch")) header.classList.remove("srch"); });
 })();
