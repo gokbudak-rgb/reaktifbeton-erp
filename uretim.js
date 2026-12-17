@@ -93,6 +93,10 @@ css.textContent=`
 .uchips input{display:none}
 .usub{display:flex;gap:6px;margin:0 0 10px}
 .usec h4{margin:14px 0 6px;font-size:13px}
+.ubg{padding:10px 12px}.ubg+.ubg{margin-top:8px}
+.ubgh{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ubgh>div{flex:1;min-width:220px}
+.ubgs{max-width:420px;min-width:220px}
+.ubg details{margin-top:6px}.ubgl{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:2px 16px;margin-top:6px}
 tr.sel td{background:var(--accent-soft)}
 .card+.card{margin-top:12px}
 .uocg{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:4px 24px;margin-top:8px}
@@ -428,7 +432,7 @@ function renderPanel(){
   const AL=fisAlanlar();
   const drillX=(t,xs)=>openDrill(t, xs.map(x=>({label:`${fmtD(x.f.tarih)} · ${x.f.hat||""} · ${x.r.ad} × ${sayi(x.adet)}`, sub:[x.r.siparis?sipAd(SIPARIS.get(x.r.siparis)||{_id:x.r.siparis}):"Projesiz", M&&x.fiyat!=null?`${x.kaynak==="proje"?"proje":"liste"} fiyatı ${tl(x.fiyat)} → ${tl(Math.round(x.deger*100)/100)}`:"", x.f.fisNo?"fiş "+x.f.fisNo:""].filter(Boolean).join(" · "), open:()=>openFis(x.f._id)})));
   const sipListe=[...SIPARIS.values()].filter(s=>!s.sil&&!s.iptal).sort((a,b)=>b._id.localeCompare(a._id));
-  const tabs=[["genel","Günlük üretim"],["karsi","Ay ve gün karşılaştır"],["tip","Ürün tipleri ve hız"],["urun","Ürün bazında"],["proje","Proje bazında"],["hat","Hat bazında"],["durus","Duruşlar"]];
+  const tabs=[["genel","Günlük üretim"],["karsi","Ay ve gün karşılaştır"],["tip","Ürün tipleri ve hız"],["urun","Ürün bazında"],["proje","Proje bazında"],["bagla","Projeye bağla"],["hat","Hat bazında"],["durus","Duruşlar"]];
   if(!tabs.some(t=>t[0]===U.ptab)) U.ptab="genel";
   let body="";
   if(U.ptab==="genel"){
@@ -439,6 +443,8 @@ function renderPanel(){
   } else if(U.ptab==="karsi"){
     const sub=U.ksub||"ay";
     body=`<div class="usub">${[["ay","Aylar"],["gun","İki gün"],["hg","Haftanın günleri"]].map(([k,l])=>`<button class="btn sm${sub===k?" primary":""}" data-uks="${k}">${l}</button>`).join("")}</div>`+(sub==="ay"?grafikAylar(M):sub==="gun"?grafikGunler(M):grafikHaftaGunu(L));
+  } else if(U.ptab==="bagla"){
+    body=renderBagla(b,e);
   } else if(U.ptab==="tip"){
     body=grafikTipler(L,M);
   } else if(U.ptab==="urun"){
@@ -467,7 +473,7 @@ function renderPanel(){
   $$("[data-upt]").forEach(a=>a.onclick=e=>{ e.preventDefault(); U.ptab=a.dataset.upt; render(); });
   if($("#u_deger")) $("#u_deger").onchange=e=>{ U.deger=e.target.value; render(); };
   if($("#u_gsw")) $("#u_gsw").onclick=e=>{ e.preventDefault(); U.gdeger=!U.gdeger; render(); };
-  ttBagla();
+  ttBagla(); if(U.ptab==="bagla") bindBagla();
   $$("[data-uks]").forEach(x=>x.onclick=()=>{ U.ksub=x.dataset.uks; render(); });
   $$("[data-uay]").forEach(x=>x.onchange=()=>{ const a=x.dataset.uay; let S=(U.aylar||[]).slice(); if(x.checked){ S.push(a); if(S.length>6){ S.sort(); S.shift(); } } else S=S.filter(y=>y!==a); if(!S.length) S=[a]; U.aylar=S; render(); });
   const gG=()=>uretimGunleri();
@@ -654,6 +660,56 @@ function oneCikanlar(L, b, e){
     ${bos.length?`<div class="uoc"><h4>Üretim fişi olmayan iş günleri <span class="small muted">· ${bos.length} gün, pazar hariç</span></h4><div class="small">${bos.map(d=>`${fmtD(d).slice(0,5)} ${GUN_KISA[gunNo(d)]}`).join(" · ")}</div><p class="small muted" style="margin:4px 0 0">Bu günlerde üretim yapılmamış olabilir ya da fişi henüz girilmemiş olabilir (taslak fişler sayılmaz).</p></div>`:""}
   </div>`;
 }
+
+/* ---------- Projeye bağla: fiş satırlarını sipariş kalemlerine toplu bağlama ---------- */
+const ozellik = r => fisAlanlar().map(a=>(r.alanlar||{})[a.k]).filter(Boolean).join(" · ");
+function kalemSecenek(u, secili){
+  const S=[...SIPARIS.values()].filter(s=>!s.sil&&!s.iptal).sort((a,b)=>b._id.localeCompare(a._id));
+  const uy=u?urunKalemleri(u,false):[]; const uyK=new Set(uy.map(x=>x.s._id+"|"+x.i));
+  const op=(s,i,k)=>{ const v=s._id+"|"+i; return `<option value="${v}"${secili===v?" selected":""}>${esc(s._id)} · ${esc(k.urun)} (${sayi(k.miktar)} ${esc(k.birim||"")})</option>`; };
+  return `<option value="">— Proje / sipariş kalemi seçin —</option>`
+    +(uy.length?`<optgroup label="Bu ürüne uyan kalemler">${uy.map(x=>op(x.s,x.i,x.k)).join("")}</optgroup>`:"")
+    +S.map(s=>{ const K=(s.kalemler||[]).map((k,i)=>uyK.has(s._id+"|"+i)?"":op(s,i,k)).join(""); return K?`<optgroup label="${esc(sipAd(s))}">${K}</optgroup>`:""; }).join("");
+}
+async function baglaUygula(sec, sid, kalem){
+  const byF=new Map(); for(const x of sec){ if(!byF.has(x.fid)) byF.set(x.fid,[]); byF.get(x.fid).push(x.i); }
+  let n=0;
+  for(const [fid, idx] of byF){ const cur={...UFIS.get(fid)}; if(!cur) continue; delete cur._id;
+    const satirlar=(cur.satirlar||[]).map((r,i)=>idx.includes(i)?{...r, siparis:sid||null, kalem:sid?Number(kalem):null}:r);
+    await putDoc("uretimFis/"+fid, stamp({...cur, satirlar},false)); n+=idx.length; }
+  return n;
+}
+function renderBagla(b, e){
+  const ed=canEd("fis"); const mod=U.bmod||"bos";
+  const F=[...UFIS.values()].filter(f=>!f.sil && f.tarih>=b && f.tarih<=e && (!U.hat||f.hat===U.hat));
+  const G=new Map();
+  for(const f of F) (f.satirlar||[]).forEach((r,i)=>{ const bagli=!!r.siparis; if((mod==="bos")===bagli) return;
+    const k=mod==="bos" ? (r.urun||r.ad)+"|"+ozellik(r) : r.siparis+"|"+r.kalem+"|"+(r.urun||r.ad)+"|"+ozellik(r);
+    if(!G.has(k)) G.set(k,{k, r, L:[], adet:0}); const g=G.get(k); g.L.push({f,i,r}); g.adet+=Number(r.adet)||0; });
+  const GL=[...G.values()].sort((x,y)=>y.adet-x.adet); window.__uBG=GL;
+  const top=GL.reduce((a,g)=>a+g.adet,0), sat=GL.reduce((a,g)=>a+g.L.length,0);
+  const grup=(g,gi)=>{ const u=URUN.get(g.r.urun); const s=g.r.siparis&&SIPARIS.get(g.r.siparis); const k=s&&(s.kalemler||[])[g.r.kalem];
+    const tar=g.L.map(x=>x.f.tarih).sort(); const ilk=tar[0], son=tar[tar.length-1];
+    return `<div class="card ubg" data-ubg="${gi}"><div class="ubgh"><div><b>${esc(g.r.ad||"")}</b> <span class="small muted">${esc(ozellik(g.r))}</span>
+        <div class="small muted">${g.L.length} satır · <b>${sayi(g.adet)}</b> adet · ${fmtD(ilk)}${ilk!==son?" – "+fmtD(son):""}${mod==="bagli"?` · <b>${esc(s?sipAd(s):g.r.siparis)}</b> › ${esc(k?k.urun:"kalem "+g.r.kalem)}`:""}</div></div>
+      ${ed?(mod==="bos"?`<select class="ubgs" data-ubgs="${gi}">${kalemSecenek(u,"")}</select><button class="btn primary sm" data-ubgb="${gi}">Seçilenleri bağla</button>`
+        :`<select class="ubgs" data-ubgs="${gi}">${kalemSecenek(u,g.r.siparis+"|"+g.r.kalem)}</select><button class="btn sm" data-ubgb="${gi}">Seçilenleri taşı</button><button class="btn danger sm" data-ubgk="${gi}">Bağlantıyı kaldır</button>`):""}</div>
+      <details><summary class="small">Satırları göster ve seç (${g.L.length})</summary><div class="ubgl">${g.L.slice().sort((x,y)=>y.f.tarih.localeCompare(x.f.tarih)).map(x=>`<label class="small"><input type="checkbox" data-ubgc="${gi}" data-fid="${esc(x.f._id)}" data-i="${x.i}" checked ${ed?"":"disabled"}> ${fmtD(x.f.tarih)} · ${esc(x.f.hat||"")}${x.f.fisNo?" · fiş "+esc(x.f.fisNo):""} · <b>${sayi(x.r.adet)}</b>${x.f.taslak?' <span class="tag plan">taslak</span>':""} <a href="#" data-ubgf="${esc(x.f._id)}">aç</a></label>`).join("")}</div></details></div>`; };
+  return `<div class="usub">${[["bos","Bağlanmamış üretim"],["bagli","Projeye bağlı üretim"]].map(([k,l])=>`<button class="btn sm${mod===k?" primary":""}" data-ubm="${k}">${l}</button>`).join("")}</div>
+    <div class="notice info small">${mod==="bos"?`Seçili dönemde projeye bağlanmamış <b>${sat}</b> fiş satırı, toplam <b>${sayi(top)}</b> adet var. Aynı ürün ve özellikteki satırlar bir arada. Proje kalemini seçip “Seçilenleri bağla”ya basın; yalnız bazı satırları bağlamak için “Satırları göster”den işaretleri kaldırın. Bağlanan adet, siparişin “Üretilen” rakamına eklenir (taslak fişler onaylanınca).`
+      :`Seçili dönemde projeye bağlı ${sat} satır, ${sayi(top)} adet. Yanlış bağlananları başka kaleme taşıyabilir ya da bağlantısını kaldırabilirsiniz.`} Tüm kayıtlar için dönemi “Tümü” seçin.</div>
+    ${GL.length?GL.map(grup).join(""):`<div class="empty">${mod==="bos"?"Bu dönemde bağlanmamış üretim yok.":"Bu dönemde projeye bağlı üretim yok."}</div>`}`;
+}
+function bindBagla(){
+  $$("[data-ubm]").forEach(x=>x.onclick=()=>{ U.bmod=x.dataset.ubm; render(); });
+  $$("[data-ubgf]").forEach(a=>a.onclick=ev=>{ ev.preventDefault(); openFis(a.dataset.ubgf); });
+  const secilen=gi=>$$(`[data-ubgc="${gi}"]`).filter(c=>c.checked).map(c=>({fid:c.dataset.fid, i:Number(c.dataset.i)}));
+  const calis=async(gi, sid, kalem, msg, btn)=>{ const S=secilen(gi); if(!S.length){ toast("En az bir satır seçin."); return; }
+    btn.disabled=true; btn.textContent="Kaydediliyor…"; try{ const n=await baglaUygula(S, sid, kalem); toast(`${n} satır ${msg}`); render(); }catch(err){ toast(writeErr(err)); btn.disabled=false; } };
+  $$("[data-ubgb]").forEach(bt=>bt.onclick=()=>{ const gi=bt.dataset.ubgb; const v=$(`[data-ubgs="${gi}"]`).value; if(!v){ toast("Önce proje / sipariş kalemini seçin."); return; } const [sid,k]=v.split("|"); calis(gi, sid, k, "projeye bağlandı", bt); });
+  $$("[data-ubgk]").forEach(bt=>bt.onclick=async()=>{ if(!(await confirmDlg("Seçili satırların proje bağlantısı kaldırılsın mı? Siparişin üretilen rakamından düşülür.","Kaldır"))) return; calis(bt.dataset.ubgk, null, null, "bağlantısı kaldırıldı", bt); });
+}
+
 /* ---------- Karşılaştır ---------- */
 function ayListesi(){ const s=new Set(); for(const f of fisler()) if(!U.hat||f.hat===U.hat) s.add(f.tarih.slice(0,7)); return [...s].sort(); }
 function grafikAylar(M){
