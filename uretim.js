@@ -107,7 +107,7 @@ tr.sel td{background:var(--accent-soft)}
 document.head.appendChild(css);
 
 /* ================= ekranlar ================= */
-const U = { donem:"hafta", bas:null, bit:null, hat:"", q:"", ptab:"genel", deger:"", utab:"liste", uq:"", uaktif:"aktif" };
+const U = { sira:"tarih", donem:"hafta", bas:null, bit:null, hat:"", q:"", ptab:"genel", deger:"", utab:"liste", uq:"", uaktif:"aktif" };
 function donemAraligi(){
   const t=todayStr();
   switch(U.donem){
@@ -126,17 +126,23 @@ function donemAraligi(){
   return [t,t];
 }
 const DONEMLER=[["bugun","Bugün"],["dun","Dün"],["hafta","Bu hafta"],["gecenhafta","Geçen hafta"],["ay","Bu ay"],["gecenay","Geçen ay"],["30","Son 30 gün"],["90","Son 90 gün"],["yil","Bu yıl"],["tum","Tümü"],["ozel","Tarih aralığı"]];
+const SIRALAR=[["tarih","Sırala: Tarih (yeniden eskiye)"],["tarihE","Sırala: Tarih (eskiden yeniye)"],["cok","Sırala: En çok üretilenden en aza"],["az","Sırala: En az üretilenden en çoğa"]];
+/** a, b: {tarih, adet} — seçili sıralamaya göre karşılaştır */
+function siraCmp(ta, aa, tb, ab){ switch(U.sira){ case "tarihE": return (ta||"").localeCompare(tb||""); case "cok": return ab-aa || (tb||"").localeCompare(ta||""); case "az": return aa-ab || (tb||"").localeCompare(ta||""); default: return (tb||"").localeCompare(ta||""); } }
+const adetSira = (a,b) => U.sira==="az" ? a-b : b-a;
 function donemFiltre(){
   const [b,e]=donemAraligi();
   return `<select id="u_donem">${DONEMLER.map(([k,l])=>`<option value="${k}"${U.donem===k?" selected":""}>${l}</option>`).join("")}</select>
     ${U.donem==="ozel"?`<input type="date" id="u_bas" value="${b}"> – <input type="date" id="u_bit" value="${e}">`:`<span class="muted small">${fmtD(b)}${b!==e?" – "+fmtD(e):""}</span>`}
-    <select id="u_hat"><option value="">Tüm hatlar</option>${ayar().hatlar.map(h=>`<option${U.hat===h?" selected":""}>${esc(h)}</option>`).join("")}</select>`;
+    <select id="u_hat"><option value="">Tüm hatlar</option>${ayar().hatlar.map(h=>`<option${U.hat===h?" selected":""}>${esc(h)}</option>`).join("")}</select>
+    <select id="u_sira" title="Sıralama">${SIRALAR.map(([k,l])=>`<option value="${k}"${U.sira===k?" selected":""}>${l}</option>`).join("")}</select>`;
 }
 function bindDonem(){
   if($("#u_donem")) $("#u_donem").onchange=e=>{ U.donem=e.target.value; if(U.donem==="ozel"&&!U.bas){ U.bas=addDays(todayStr(),-6); U.bit=todayStr(); } render(); };
   if($("#u_bas")) $("#u_bas").onchange=e=>{ U.bas=e.target.value; render(); };
   if($("#u_bit")) $("#u_bit").onchange=e=>{ U.bit=e.target.value; render(); };
   if($("#u_hat")) $("#u_hat").onchange=e=>{ U.hat=e.target.value; render(); };
+  if($("#u_sira")) $("#u_sira").onchange=e=>{ U.sira=e.target.value; render(); };
 }
 function donemFisleri(){ const [b,e]=donemAraligi(); return fisler().filter(f=>f.tarih>=b && f.tarih<=e && (!U.hat || f.hat===U.hat)); }
 
@@ -151,7 +157,7 @@ window.renderUretimModul = function(v){
 function renderFisler(){
   const q=trLow(U.q).trim();
   const L=donemFisleri().filter(f=>!q || trLow([f.hat,f.fisNo,f.ustabasi,f.ekip,f.not,...(f.satirlar||[]).map(r=>r.ad)].join(" ")).includes(q))
-    .sort((a,b)=>(b.tarih||"").localeCompare(a.tarih||"") || (b.olusturma||"").localeCompare(a.olusturma||""));
+    .sort((a,b)=>siraCmp(a.tarih,fisAdet(a),b.tarih,fisAdet(b)) || (b.olusturma||"").localeCompare(a.olusturma||""));
   const M=mali();
   const top=L.reduce((a,f)=>a+fisAdet(f),0), dur=L.reduce((a,f)=>a+fisDurus(f),0);
   const deger=M?L.reduce((a,f)=>a+(f.satirlar||[]).reduce((b,r)=>{ const x=satirFiyat(r); return b+(x.f!=null?x.f*(Number(r.adet)||0):0); },0),0):0;
@@ -415,7 +421,7 @@ function renderPanel(){
   const G=[...gun.entries()]; const mx=Math.max(1,...G.map(([,v])=>U.ptab==="deger"&&M?v.deger:v.adet));
   // ürün bazında
   const byU=new Map(); for(const x of satir){ const al=x.r.alanlar||{}; const k=(x.r.urun||x.r.ad)+"|"+fisAlanlar().map(a=>al[a.k]||"").join("|"); if(!byU.has(k)) byU.set(k,{ad:x.r.ad, kod:x.r.kod, al, birim:x.r.birim||"adet", adet:0, deger:0, fy:0, L:[]}); const o=byU.get(k); o.adet+=x.adet; o.deger+=x.deger; if(x.fiyat==null) o.fy+=x.adet; o.L.push(x); }
-  const UL=[...byU.values()].sort((a,b)=>b.adet-a.adet);
+  const UL=[...byU.values()].sort((a,b)=>adetSira(a.adet,b.adet));
   const byH=new Map(); for(const x of satir){ const k=x.f.hat||"—"; if(!byH.has(k)) byH.set(k,{adet:0,deger:0,fis:new Set()}); const o=byH.get(k); o.adet+=x.adet; o.deger+=x.deger; o.fis.add(x.f._id); }
   const byP=new Map(); for(const x of satir){ const k=x.r.siparis||""; if(!byP.has(k)) byP.set(k,{adet:0,deger:0,L:[]}); const o=byP.get(k); o.adet+=x.adet; o.deger+=x.deger; o.L.push(x); }
   const byD=new Map(); for(const f of L) for(const d of (f.duruslar||[])){ const k=d.neden||"—"; if(!byD.has(k)) byD.set(k,{n:0,dk:0,L:[]}); const o=byD.get(k); o.n++; o.dk+=dkOf(d.bas,d.bit); o.L.push({f,d}); }
@@ -427,7 +433,7 @@ function renderPanel(){
   let body="";
   if(U.ptab==="genel"){
     body=grafikGenel(L,b,e,M,dp)+oneCikanlar(L,b,e)+`
-      <div class="card"><h3>Günlere göre</h3><div class="tablewrap"><table><thead><tr><th class="nosort">Gün</th><th class="nosort num">Fiş</th><th class="nosort num">Adet</th><th class="nosort num">Çalışma</th><th class="nosort num">Saat başına</th>${M?'<th class="nosort num">Değer</th>':""}<th class="nosort">Ürünler</th></tr></thead><tbody>${G.filter(([,v])=>v.adet).reverse().map(([d,v])=>{ const fs=L.filter(f=>f.tarih===d);
+      <div class="card"><h3>Günlere göre</h3><div class="tablewrap"><table><thead><tr><th class="nosort">Gün</th><th class="nosort num">Fiş</th><th class="nosort num">Adet</th><th class="nosort num">Çalışma</th><th class="nosort num">Saat başına</th>${M?'<th class="nosort num">Değer</th>':""}<th class="nosort">Ürünler</th></tr></thead><tbody>${G.filter(([,v])=>v.adet).sort((x,y)=>siraCmp(x[0],x[1].adet,y[0],y[1].adet)).map(([d,v])=>{ const fs=L.filter(f=>f.tarih===d);
         const ur=new Map(); for(const f of fs) for(const r of f.satirlar||[]) ur.set(r.ad,(ur.get(r.ad)||0)+(Number(r.adet)||0));
         const oz=ozet(fs); return `<tr class="click" data-ugun="${d}"><td>${fmtD(d)} <span class="muted small">${esc(gunOf(d))}</span></td><td class="num">${fs.length}</td><td class="num"><b>${sayi(v.adet)}</b></td><td class="num">${oz.cal?fmtDk(oz.net)+(oz.sFis<fs.length?' <span class="small muted">('+oz.sFis+'/'+fs.length+' fiş)</span>':""):'<span class="muted">—</span>'}</td><td class="num">${oz.saat!=null?ond(oz.saat,1):'<span class="muted">—</span>'}</td>${M?`<td class="num">${tl(Math.round(v.deger*100)/100)}</td>`:""}<td class="small">${[...ur.entries()].map(([a,n])=>esc(a)+" "+sayi(n)).join(" · ")}</td></tr>`; }).join("")||`<tr><td colspan="7" class="muted">Bu dönemde üretim yok.</td></tr>`}</tbody></table></div></div>`;
   } else if(U.ptab==="karsi"){
@@ -438,13 +444,13 @@ function renderPanel(){
   } else if(U.ptab==="urun"){
     body=`<div class="tablewrap"><table><thead><tr><th class="nosort">Ürün</th>${AL.map(a=>`<th class="nosort">${esc(a.ad)}</th>`).join("")}<th class="nosort num">Adet</th>${M?'<th class="nosort num">Ort. birim fiyat</th><th class="nosort num">Değer</th>':""}</tr></thead><tbody>${UL.map((o,i)=>`<tr class="click" data-uur="${i}"><td>${o.kod?`<span class="mono small">${esc(o.kod)}</span> `:""}<b>${esc(o.ad)}</b></td>${AL.map(a=>`<td class="small">${esc(o.al[a.k]||"")}</td>`).join("")}<td class="num"><b>${sayi(o.adet)}</b> <span class="small muted">${esc(o.birim)}</span></td>${M?`<td class="num">${o.adet-o.fy?tl(Math.round(o.deger/(o.adet-o.fy)*100)/100):""}</td><td class="num">${o.deger?tl(Math.round(o.deger*100)/100):""}${o.fy?` <span class="tag warn" title="Fiyatı bulunamayan adet">${sayi(o.fy)} fiyatsız</span>`:""}</td>`:""}</tr>`).join("")||`<tr><td colspan="9" class="muted">Bu dönemde üretim yok.</td></tr>`}</tbody></table></div>`;
   } else if(U.ptab==="proje"){
-    const PL=[...byP.entries()].sort((a,b)=>b[1].adet-a[1].adet);
+    const PL=[...byP.entries()].sort((a,b)=>adetSira(a[1].adet,b[1].adet));
     body=`<div class="tablewrap"><table><thead><tr><th class="nosort">Proje / sipariş</th><th class="nosort num">Üretilen (dönem)</th>${M?'<th class="nosort num">Değer</th>':""}<th class="nosort">Sipariş durumu</th></tr></thead><tbody>${PL.map(([k,o],i)=>{ const s=k&&SIPARIS.get(k); const T=s?sipToplam(s):null;
       return `<tr class="click" data-upr="${i}"><td>${s?`<b>${esc(sipAd(s))}</b>`:k?esc(k):'<span class="muted">Projesiz (stok)</span>'}</td><td class="num"><b>${sayi(o.adet)}</b></td>${M?`<td class="num">${o.deger?tl(Math.round(o.deger*100)/100):""}</td>`:""}<td class="small">${s&&T?`${sipDurum(s)} · toplam üretilen ${sayi(T.U)} / ${sayi(T.M)}`:""}</td></tr>`; }).join("")||`<tr><td colspan="4" class="muted">Bu dönemde üretim yok.</td></tr>`}</tbody></table></div>
       <p class="small muted">Projesiz satırlar liste fiyatıyla değerlenir. Proje fiyatları sipariş kalemlerindeki birim fiyattır.</p>`;
     window.__uPL=PL;
   } else if(U.ptab==="hat"){
-    body=`<div class="tablewrap"><table><thead><tr><th class="nosort">Hat</th><th class="nosort num">Fiş</th><th class="nosort num">Adet</th>${M?'<th class="nosort num">Değer</th>':""}<th class="nosort num">Duruş</th></tr></thead><tbody>${[...byH.entries()].sort((a,b)=>b[1].adet-a[1].adet).map(([h,o])=>`<tr><td><b>${esc(h)}</b></td><td class="num">${o.fis.size}</td><td class="num"><b>${sayi(o.adet)}</b></td>${M?`<td class="num">${tl(Math.round(o.deger*100)/100)}</td>`:""}<td class="num">${fmtDk(L.filter(f=>(f.hat||"—")===h).reduce((a,f)=>a+fisDurus(f),0))}</td></tr>`).join("")||`<tr><td colspan="5" class="muted">Bu dönemde üretim yok.</td></tr>`}</tbody></table></div>`;
+    body=`<div class="tablewrap"><table><thead><tr><th class="nosort">Hat</th><th class="nosort num">Fiş</th><th class="nosort num">Adet</th>${M?'<th class="nosort num">Değer</th>':""}<th class="nosort num">Duruş</th></tr></thead><tbody>${[...byH.entries()].sort((a,b)=>adetSira(a[1].adet,b[1].adet)).map(([h,o])=>`<tr><td><b>${esc(h)}</b></td><td class="num">${o.fis.size}</td><td class="num"><b>${sayi(o.adet)}</b></td>${M?`<td class="num">${tl(Math.round(o.deger*100)/100)}</td>`:""}<td class="num">${fmtDk(L.filter(f=>(f.hat||"—")===h).reduce((a,f)=>a+fisDurus(f),0))}</td></tr>`).join("")||`<tr><td colspan="5" class="muted">Bu dönemde üretim yok.</td></tr>`}</tbody></table></div>`;
   } else {
     const DL=[...byD.entries()].sort((a,b)=>b[1].dk-a[1].dk||b[1].n-a[1].n);
     body=`<div class="tablewrap"><table><thead><tr><th class="nosort">Duruş nedeni</th><th class="nosort num">Kez</th><th class="nosort num">Toplam süre</th><th class="nosort">Son açıklamalar</th></tr></thead><tbody>${DL.map(([k,o],i)=>`<tr class="click" data-udr="${i}"><td><b>${esc(k)}</b></td><td class="num">${o.n}</td><td class="num">${fmtDk(o.dk)}</td><td class="small">${esc(o.L.map(x=>x.d.aciklama).filter(Boolean).slice(-3).join(" · "))}</td></tr>`).join("")||`<tr><td colspan="4" class="muted">Bu dönemde duruş girilmemiş.</td></tr>`}</tbody></table></div>`;
