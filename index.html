@@ -119,6 +119,15 @@ td.clip div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical
 .dfoot>.btn.primary,.dlg .acts>.btn.primary{order:-2}
 .dfoot>.f-iptal,.dlg .acts>.f-iptal{order:-1}
 .dfoot>.spacer{order:1}
+.ekgrid{display:grid;grid-template-columns:minmax(150px,190px) repeat(var(--n),minmax(150px,1fr));gap:6px;overflow-x:auto;padding-bottom:6px}
+.ekh{padding:6px 8px;font-size:13px}.ekh.today{color:var(--accent)}
+.ekp{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.ekp a{color:var(--ink);text-decoration:none}.ekp a:hover b{color:var(--accent)}
+.ekd{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px;min-height:56px}
+.ekd.today{border-color:var(--accent)}
+.ekc{font-size:12.5px;line-height:1.35;padding:4px 6px;border-radius:6px;background:var(--bg);cursor:pointer}
+.ekc:hover{background:var(--accent-soft)}.ekc.del{opacity:.5;text-decoration:line-through}
+@media (max-width:760px){ .ekgrid{display:block} .ekgrid>.ekh{display:none} .ekp{margin-top:12px;border-left:4px solid var(--accent)} .ekd{margin-top:4px;min-height:0} .ekd.bos{display:none} .ekd::before{content:attr(data-gun);font-size:12px;color:var(--muted);font-weight:600} }
 .toast{position:fixed;left:24px;bottom:22px;background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;z-index:70;opacity:0;transition:opacity .2s;pointer-events:none;max-width:420px}
 .toast.on{opacity:1}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
@@ -861,7 +870,7 @@ function renderList(){
     <div class="filters">
       <input class="search" id="fq" placeholder="Ara: yer, tanım, açıklama, il, kayıt no, cari…" value="${esc(ui.q)}">
       ${nArs?`<select id="farsiv" title="Eski personelin kayıtları arşivde tutulur"><option value="">Güncel personel</option><option value="arsiv"${ui.arsiv==="arsiv"?" selected":""}>Arşiv · eski personel (${nArs.toLocaleString("tr")})</option><option value="tum"${ui.arsiv==="tum"?" selected":""}>Tümü</option></select>`:""}
-      <select id="fpersonel">${opt(uniq(act.map(r=>r.personel)),ui.personel,"Tüm personel")}</select>
+      <select id="fpersonel" aria-label="Personel">${opt(uniq(act.map(r=>r.personel)),ui.personel,"👥 Tüm ekip")}</select>
       <select id="ftip">${opt(uniq(act.map(r=>r.tip)),ui.tip,"Tüm iş tipleri")}</select>
       <select id="fil">${opt(uniq(act.map(r=>r.il)),ui.il,"Tüm iller")}</select>
       <select id="fyil">${opt(years,ui.yil,"Tüm yıllar")}</select>
@@ -1643,10 +1652,11 @@ function bindIdentity(){
 function renderProgram(){
   const mine = myPersonel();
   if(pu.pick || (!mine && !isManager())){ showMain(identityPicker()); bindIdentity(); return; }
-  let P = pu.personel || mine;
   const allP = uniq(personeller().concat([...KULLANICI.values()].map(k=>k.personel)));
+  if(pu.personel==="__ekip" && isManager()){ renderProgramEkip(allP, mine); return; }
+  let P = pu.personel || mine;
   if(!P){ // yönetici, kendi adı yok
-    showMain(`<div class="filters">${weekNav()}<span class="spacer"></span><label>Personel: <select id="psel">${opt(allP,"","— seçin —")}</select></label><button class="btn" id="pme">Kendi adımı seç</button></div>
+    showMain(`<div class="filters">${weekNav()}<span class="spacer"></span><label>Personel: <select id="psel"><option value="">— seçin —</option><option value="__ekip">👥 Tüm ekip</option>${opt(allP,"")}</select></label><button class="btn" id="pme">Kendi adımı seç</button></div>
       <div class="notice info">Görüntülemek istediğiniz personeli seçin. Kendi programınızı girecekseniz “Kendi adımı seç” deyin.</div>`);
     bindWeekNav(); $("#psel").onchange=e=>{ pu.personel=e.target.value||null; render(); }; $("#pme").onclick=()=>{ pu.pick=true; render(); };
     return;
@@ -1668,7 +1678,7 @@ function renderProgram(){
       <div class="pfoot">${v.planDisi?'<span class="tag warn">Plan dışı</span>':""}${resultTag(v)}${vGorevTag(v)}${!v.sil&&editable&&(v.sonuc||v.tarih>=SONUC_BASLANGIC)?`<button class="btn sm" data-sonuc="${v.no}">${v.sonuc?"Sonucu düzenle":"Sonuç gir"}</button>`:""}${!v.sil&&haftaGorevOk()?`<button class="btn sm" data-gorevver="${v.no}" title="Bu ziyaretle ilgili görev ata">+ Görev</button>`:""}</div></div>`; };
   showMain(`${roNote()}
     <div class="filters">${weekNav()}<span class="spacer"></span>
-      ${isManager()?`<label>Personel: <select id="psel">${opt(allP,P)}</select></label>`:`<span>Personel: <b>${esc(P)}</b></span>`}
+      ${isManager()?`<label>Personel: <select id="psel"><option value="__ekip">👥 Tüm ekip</option>${opt(allP,P)}</select></label>`:`<span>Personel: <b>${esc(P)}</b></span>`}
       ${mine?"":""}<button class="btn sm" id="pme">${mine?"Adımı değiştir":"Kendi adımı seç"}</button></div>
     <div class="card" style="margin-bottom:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
       <div><span class="tag ${DURUM_TAG[st]}">${st}</span> ${G?`<span class="muted small">Son gönderim ${fmtDT(G)}${p.gonderimSayisi>1?` · ${p.gonderimSayisi}. gönderim`:""}</span>`:`<span class="muted small">Henüz yöneticiye gönderilmedi</span>`}
@@ -1693,6 +1703,28 @@ function renderProgram(){
   bindRaporCard(P);
   $$(".daymark").forEach(s=>s.onchange=()=>setDayMark(P, s.dataset.day, s.value));
   if($("#psend")) $("#psend").onclick=()=>sendProgram(P, vs.filter(v=>!v.sil), gunler, days);
+}
+/* --- haftalık program: tüm ekip görünümü (yöneticiler) --- */
+function renderProgramEkip(allP, mine){
+  const days=[0,1,2,3,4].map(i=>addDays(pu.pzt,i)); const son=addDays(pu.pzt,6);
+  const kisiler=uniq(allP.concat(guncel().filter(r=>r.tarih>=pu.pzt&&r.tarih<=son).map(r=>r.personel))).filter(Boolean).sort((a,b)=>a.localeCompare(b,"tr"));
+  const R=kisiler.map(P=>{ const id=progId(pu.pzt,P), p=PROGRAM.get(id), o=ONAY.get(id); const G=p&&p.gonderim;
+    const vs=weekVisits(P,pu.pzt,false); return {P, p, st:progStatus(p,o), vs, gunler:(p&&p.gunler)||{}, sonucsuz:vs.filter(v=>v.tarih<=todayStr()&&!v.sonuc&&v.tarih>=SONUC_BASLANGIC).length}; })
+    .filter(x=>x.vs.length||x.p);
+  const top=R.reduce((a,x)=>a+x.vs.length,0), gon=R.filter(x=>x.st!=="Taslak").length, ona=R.filter(x=>x.st==="Onaylandı").length, son2=R.reduce((a,x)=>a+x.sonucsuz,0);
+  const chip=v=>{ const c=D.vCard.get(v.no)&&D.byKod.get(D.vCard.get(v.no)); return `<div class="ekc${v.sil?" del":""}" data-no="${v.no}" tabindex="0" role="button" title="${esc((c?c.unvan:v.yer)||"")}"><span class="mono small">${esc(v.saat||"")}</span> ${esc(((c?c.unvan:v.yer)||"—").slice(0,34))} ${resultTag(v)}</div>`; };
+  showMain(`${roNote()}<div class="filters">${weekNav()}<span class="spacer"></span><label>Personel: <select id="psel"><option value="__ekip" selected>👥 Tüm ekip</option>${opt(allP,"")}</select></label><button class="btn sm" id="pme">${mine?"Adımı değiştir":"Kendi adımı seç"}</button></div>
+    <div class="kpis">${tile("Planlı ziyaret",String(top))}${tile("Programı gönderen",`${gon} / ${R.length}`)}${tile("Onaylanan program",String(ona))}${tile("Sonuç bekleyen",String(son2),null,son2?"warnk":"")}</div>
+    ${R.length?`<div class="ekgrid" style="--n:${days.length}"><div class="ekh"></div>${days.map(d=>`<div class="ekh${d===todayStr()?" today":""}"><b>${gunOf(d)}</b> <span class="muted small">${fmtD(d).slice(0,5)}</span></div>`).join("")}
+      ${R.map(x=>`<div class="ekp"><a href="#" data-ekp="${esc(x.P)}"><b>${esc(x.P)}</b></a><div><span class="tag ${DURUM_TAG[x.st]}">${esc(x.st)}</span></div><div class="small muted">${x.vs.length} ziyaret${x.sonucsuz?` · <span class="err" style="display:inline">${x.sonucsuz} sonuç bekliyor</span>`:""}</div></div>
+        ${days.map(d=>{ const m=x.gunler[d]; const dv=x.vs.filter(v=>v.tarih===d).sort((a,b)=>(a.saat||"99").localeCompare(b.saat||"99")); return `<div class="ekd${d===todayStr()?" today":""}${!m&&!dv.length?" bos":""}" data-gun="${esc(gunOf(d))} ${fmtD(d).slice(0,5)}">${m?`<span class="tag warn">${esc(m.tur)}</span>`:""}${dv.map(chip).join("")||(m?"":'<span class="muted small">—</span>')}</div>`; }).join("")}`).join("")}</div>`
+      :`<div class="empty">Bu hafta için hiç program veya planlı ziyaret yok.</div>`}
+    <p class="small muted">Bir kişinin adına tıklayınca onun programı açılır; ziyarete tıklayınca ziyaret kaydı açılır.</p>`);
+  bindWeekNav();
+  $("#psel").onchange=e=>{ pu.personel=e.target.value||null; render(); };
+  $("#pme").onclick=()=>{ pu.pick=true; render(); };
+  $$("[data-ekp]").forEach(a=>a.onclick=e=>{ e.preventDefault(); pu.personel=a.dataset.ekp; render(); });
+  $$(".ekc[data-no]").forEach(el=>el.onclick=()=>openVisit(Number(el.dataset.no)));
 }
 async function setDayMark(P, day, tur){
   const id=progId(pu.pzt,P), p=PROGRAM.get(id);

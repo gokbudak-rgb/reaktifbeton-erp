@@ -16,6 +16,7 @@ css.textContent = `
 .skip:focus{left:10px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .btn:focus-visible,.gbtn:focus-visible,a:focus-visible,[role=button]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ekipbtn{white-space:nowrap}
 .gbtn .gi,.ddi .ii{display:inline-block;width:1.4em;text-align:center;margin-right:4px}
 .ddi a{display:flex!important;align-items:center;gap:2px}
 .mnav,.msrch,#mbar,#mmenu,.mback{display:none}
@@ -229,8 +230,27 @@ function etiketle(){
   });
   main.querySelectorAll("tr.click:not([tabindex]), .kpi.kclick:not([tabindex]), .uocr:not([tabindex]), [data-ugun]:not(tr):not([tabindex])").forEach(el=>{ el.setAttribute("tabindex","0"); if(!el.getAttribute("role")) el.setAttribute("role","button"); });
 }
+/* ---------- "👥 Tüm ekip" kısayolu: personel / sorumlu seçilen her yerde ---------- */
+const EKIP_SEC = { psel:"__ekip", fpersonel:"", zwp:"", tkp:"", gtp:"", hrp:"", raPer:"", csorumlu:"", gatanan:"", tsor:"", urs:"", gkim:"", rsel:null };
+const EKIP_GRUP = { gkim:["gatanan","gkim"] };   // tek düğme birden çok seçimi sıfırlar
+const EKIP_ATLA = new Set(["gatanan"]);
+function ekipLinkleri(){
+  for(const [id, deger] of Object.entries(EKIP_SEC)){
+    if(EKIP_ATLA.has(id) && document.getElementById("gkim")) continue;
+    const sel=document.getElementById(id); if(!sel || sel.dataset.ekip) continue;
+    sel.dataset.ekip="1";
+    if(deger!==null && ![...sel.options].some(o=>o.value===deger)) continue;
+    const b=document.createElement("button"); b.type="button"; b.className="btn sm ekipbtn";
+    const aktif = id==="rsel" ? false : (EKIP_GRUP[id]||[id]).every(x=>{ const e=document.getElementById(x); return !e||e.value===EKIP_SEC[x]; });
+    if(aktif){ b.classList.add("primary"); b.setAttribute("aria-pressed","true"); } else b.setAttribute("aria-pressed","false");
+    b.innerHTML='<span aria-hidden="true">👥</span> Tüm ekip'; b.title="Tüm ekibin kayıtlarını göster";
+    b.onclick=async()=>{ if(id==="rsel"){ const r=document.getElementById("rme"); if(r) r.click(); return; }
+      for(const x of (EKIP_GRUP[id]||[id])){ const e=document.getElementById(x); if(!e||e.value===EKIP_SEC[x]) continue; e.value=EKIP_SEC[x]; e.dispatchEvent(new Event("change",{bubbles:true})); await new Promise(r=>setTimeout(r,30)); } };
+    const yer=sel.closest("label")||sel; yer.insertAdjacentElement("afterend", b);
+  }
+}
 let bekle=false;
-new MutationObserver(()=>{ if(bekle) return; bekle=true; requestAnimationFrame(()=>{ bekle=false; try{ etiketle(); }catch(_){ } }); }).observe(document.getElementById("main")||document.body,{childList:true,subtree:true});
+new MutationObserver(()=>{ if(bekle) return; bekle=true; requestAnimationFrame(()=>{ bekle=false; try{ etiketle(); }catch(_){ } try{ ekipLinkleri(); }catch(_){ } }); }).observe(document.getElementById("main")||document.body,{childList:true,subtree:true});
 
 document.addEventListener("keydown", e=>{
   if(e.key==="Escape"){
