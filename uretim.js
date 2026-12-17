@@ -1,10 +1,10 @@
 /* ================= Günlük üretim fişleri, ürün veritabanı ve üretim paneli (ReaktifTakip) =================
    Veri (Supabase docs):
-     urun/<id>          ürün: {kod, ad, birim, alanlar:{anahtar:değer}, aktif, sil}
+     urun/<id>          ürün: {kod, ad, tip (ürün ailesi), birim, alanlar:{anahtar:değer}, aktif, sil}
      urunAyar/genel     {alanlar:[{k,ad,tip,secenek,fis}], hatlar, birimler, durus}
      urunMali/liste     {f:{urunId: liste fiyatı}}     (yalnız mali yetkisi olanlar)
      uretimFis/<id>     {tarih, hat, fisNo, ustabasi, ekip, satirlar:[{urun, ad, alanlar, adet, siparis, kalem}],
-                         duruslar:[{neden, bas, bit, aciklama}], not, fotolar:[assetId], kaynak, sil}
+                         calisma:{bas, bit, dk} (çalışma saati), duruslar:[{neden, bas, bit, aciklama}], not, fotolar:[assetId], kaynak, sil}
    Proje fiyatı = sipariş kaleminin birim fiyatı (siparisMali). Satırda proje yoksa ürünün liste fiyatı kullanılır.
    Siparişe bağlı satırların adedi, siparişin "Üretilen" rakamına index.html › sipKalem içinde eklenir. */
 (function(){
@@ -71,6 +71,30 @@ css.textContent=`
 .ubar span{font-size:10.5px;color:var(--muted);margin-bottom:2px}
 .ubarl{display:flex;gap:4px}.ubarl>div{flex:1;min-width:6px;text-align:center;font-size:10px;color:var(--muted);overflow:hidden;white-space:nowrap}
 .umap td{padding:4px 6px}.umap select{max-width:180px}
+:root{--us1:#2a78d6;--us2:#eb6834;--us3:#1baf7a;--us4:#eda100;--us5:#e87ba4;--us6:#008300;--us7:#6250d6;--us8:#e34948;--us0:#a3a8ad}
+:root[data-theme=dark]{--us1:#3987e5;--us2:#d95926;--us3:#199e70;--us4:#c98500;--us5:#d55181;--us6:#0ca30c;--us7:#9085e9;--us8:#e66767;--us0:#6b7177}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--us1:#3987e5;--us2:#d95926;--us3:#199e70;--us4:#c98500;--us5:#d55181;--us6:#0ca30c;--us7:#9085e9;--us8:#e66767;--us0:#6b7177}}
+.uvwrap{overflow-x:auto;margin-top:6px}
+.uvsvg{display:block;font-family:inherit}
+.uvsvg .gl{stroke:var(--line2);stroke-width:1}.uvsvg .bl{stroke:var(--line);stroke-width:1}
+.uvsvg .ax{font-size:11px;fill:var(--muted)}.uvsvg .ax.lab{fill:var(--ink);font-size:12px}.uvsvg .ax.vl{fill:var(--ink);font-size:10.5px}
+.uvsvg .wk{fill:var(--line2);opacity:.6}
+.uvsvg .avg{stroke:var(--ink);stroke-dasharray:4 4;stroke-width:1;opacity:.55}.uvsvg .avgt{fill:var(--ink);opacity:.75}
+.uvsvg .hit{fill:transparent;cursor:pointer}.uvsvg .hit:hover{fill:var(--ink);fill-opacity:.05}
+.uleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:2px 0 4px}
+.uleg i,#uvtt i,.usw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#uvtt{position:fixed;z-index:1000;display:none;pointer-events:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,.15);max-width:300px}
+#uvtt .tt1{color:var(--muted);margin-bottom:2px}
+.udlt{font-size:12px;white-space:nowrap}.udlt.up{color:#1a7f37}.udlt.dn{color:#c62828}
+:root[data-theme=dark] .udlt.up{color:#7ee2a0}:root[data-theme=dark] .udlt.dn{color:#f3a59a}
+.uchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.uchips label{border:1px solid var(--line);border-radius:999px;padding:4px 10px;cursor:pointer;font-size:12.5px;background:var(--panel)}
+.uchips label.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.uchips input{display:none}
+.usub{display:flex;gap:6px;margin:0 0 10px}
+.usec h4{margin:14px 0 6px;font-size:13px}
+tr.sel td{background:var(--accent-soft)}
+.card+.card{margin-top:12px}
 `;
 document.head.appendChild(css);
 
@@ -86,11 +110,13 @@ function donemAraligi(){
     case "ay": return [t.slice(0,8)+"01", t];
     case "gecenay": { const d=new Date(t.slice(0,8)+"01T00:00:00Z"); d.setUTCDate(0); const s=d.toISOString().slice(0,10); return [s.slice(0,8)+"01", s]; }
     case "30": return [addDays(t,-29), t];
+    case "90": return [addDays(t,-89), t];
+    case "yil": return [t.slice(0,4)+"-01-01", t];
     case "ozel": return [U.bas||t, U.bit||t];
   }
   return [t,t];
 }
-const DONEMLER=[["bugun","Bugün"],["dun","Dün"],["hafta","Bu hafta"],["gecenhafta","Geçen hafta"],["ay","Bu ay"],["gecenay","Geçen ay"],["30","Son 30 gün"],["ozel","Tarih aralığı"]];
+const DONEMLER=[["bugun","Bugün"],["dun","Dün"],["hafta","Bu hafta"],["gecenhafta","Geçen hafta"],["ay","Bu ay"],["gecenay","Geçen ay"],["30","Son 30 gün"],["90","Son 90 gün"],["yil","Bu yıl"],["ozel","Tarih aralığı"]];
 function donemFiltre(){
   const [b,e]=donemAraligi();
   return `<select id="u_donem">${DONEMLER.map(([k,l])=>`<option value="${k}"${U.donem===k?" selected":""}>${l}</option>`).join("")}</select>
@@ -160,6 +186,8 @@ function openFis(id, preset){
       <div class="f"><label>Hat <span class="req">*</span></label><select id="uf_hat" ${dis}>${opt(uniq(A.hatlar.concat(f.hat?[f.hat]:[])),f.hat,"Hat seçin")}</select></div>
       <div class="f"><label>Kâğıt fiş no</label><input id="uf_no" value="${esc(f.fisNo||"")}" placeholder="Ör. 000090" ${dis}></div>
       <div class="f"><label>Ustabaşı / dolduran</label><input id="uf_usta" list="l_uper" value="${esc(f.ustabasi||(isNew?(myPersonel()||""):""))}" ${dis} autocomplete="off"></div>
+      <div class="f"><label>Çalışma başlangıç</label><input type="time" id="uf_cb" value="${esc((f.calisma&&f.calisma.bas)||"")}" ${dis}></div>
+      <div class="f"><label>Çalışma bitiş</label><input type="time" id="uf_ce" value="${esc((f.calisma&&f.calisma.bit)||"")}" ${dis}></div>
       <div class="f span2"><label>Söküm elemanları</label><input id="uf_ekip" value="${esc(f.ekip||"")}" placeholder="Ör. Yaşar, Ergün, Arda, Ergin" ${dis}></div>
     </div>
     <div class="sect"><h3>Üretilen ürünler <span class="req">*</span> ${ro?"":`<button class="btn sm" id="uf_sadd">+ Ürün satırı</button>`}</h3><div id="uf_sat"></div><div class="small" id="uf_top"></div></div>
@@ -253,10 +281,13 @@ async function kaydetFis(){
   }
   const Dr=FE.duruslar.filter(d=>d.neden||d.bas||d.bit||d.aciklama);
   for(const [i,d] of Dr.entries()){ if(!d.neden) return fail(`${i+1}. duruş: neden seçin.`); if(!!d.bas!==!!d.bit) return fail(`${i+1}. duruş: başlangıç ve bitiş saatini birlikte girin.`); }
+  const cb=$("#uf_cb").value, ce=$("#uf_ce").value;
+  if(!!cb!==!!ce) return fail("Çalışma başlangıç ve bitiş saatini birlikte girin.");
   const fisNo=$("#uf_no").value.trim()||null;
   if(fisNo){ const ayni=fisler().find(x=>x._id!==FE.id && x.fisNo===fisNo && x.hat===hat); if(ayni && !(await confirmDlg(`${fisNo} numaralı fiş ${fmtD(ayni.tarih)} tarihinde zaten girilmiş. Yine de kaydedilsin mi?`,"Kaydet"))) return; }
   const o={tarih, hat, fisNo, ustabasi:$("#uf_usta").value.trim()||null, ekip:$("#uf_ekip").value.trim()||null, not:$("#uf_not").value.trim()||null,
     satirlar:S.map(r=>{ const u=URUN.get(r.urun); const al={}; for(const a of fisAlanlar()){ const v=(r.alanlar||{})[a.k]; if(v!=null&&v!=="") al[a.k]=v; } return {urun:r.urun, ad:u?u.ad:r.ad, kod:u&&u.kod||null, birim:u&&u.birim||"adet", alanlar:al, adet:Number(r.adet), siparis:r.siparis||null, kalem:r.siparis?Number(r.kalem):null}; }),
+    calisma:cb&&ce?{bas:cb, bit:ce, dk:dkOf(cb,ce)}:null,
     duruslar:Dr.map(d=>({neden:d.neden, bas:d.bas||null, bit:d.bit||null, dk:dkOf(d.bas,d.bit), aciklama:d.aciklama||null})),
     fotolar:FE.fotolar, kaynak:FE.kaynak, sil:false, taslak:false, okunanNot:null, okumaHata:null};
   const btn=$("#uf_kaydet"); btn.disabled=true; btn.textContent="Kaydediliyor…";
@@ -272,9 +303,10 @@ const FIS_PROMPT=`Bu bir beton ürün fabrikasının elle doldurulmuş "HATTI G�
 {"tarih":"YYYY-AA-GG veya null","hat":"başlıktaki hat adı (ör. Reaktif, Taş) veya null","fisNo":"sağ alttaki seri numarası veya null",
  "ustabasi":"üstte ayrıca yazılmış tek isim varsa veya null","ekip":"SÖKÜM ELEMANI satırındaki isimler virgülle veya null",
  "satirlar":[{"urunAdi":"ÜRÜN ADI sütunu","olcu":"ÖLÇÜ","renk":"RENK","kalinlik":"KALINLIK","adet":sayı}],
+ "calisma":{"bas":"SS:DD veya null","bit":"SS:DD veya null"},
  "duruslar":[{"neden":"DURUŞ NEDENİ satırının adı","bas":"SS:DD veya null","bit":"SS:DD veya null","aciklama":"..."}],
  "toplamAdet":sayı veya null, "not":"okunamayan ya da şüpheli yerler için kısa not veya null"}
-Kurallar: Boş satırları ve boş duruş satırlarını alma; yalnız saat veya açıklama yazılmış duruşları al. Üstü çizili yazıyı yok say. Ø işaretini koru. Rakamları dikkatle oku. Uydurma; okunamayanı null bırak.`;
+Kurallar: Bu fabrikada DURUŞ NEDENİ bölümündeki "Diğer" satırına yazılan başlangıç–bitiş saati günün çalışma (mikser çalışma) saatidir; onu "calisma"ya yaz, duruşlara ekleme. Fişte ayrıca çalışma/mesai saati yazıyorsa onu da "calisma"ya yaz. Boş satırları ve boş duruş satırlarını alma; yalnız saat veya açıklama yazılmış duruşları al. Üstü çizili yazıyı yok say. Ø işaretini koru. Rakamları dikkatle oku. Uydurma; okunamayanı null bırak.`;
 /** Bir fotoğrafı yükler ve okur. Dönen: {foto, preset} — preset openFis'e verilebilir; hata varsa preset._hata dolu */
 async function fotoCoz(file, sample){
   const blob=await raResim(file);
@@ -290,10 +322,12 @@ async function fotoCoz(file, sample){
       const row={urun:u?u._id:null, ad:u?u.ad:[r.urunAdi,r.olcu&&!String(r.urunAdi||"").includes(r.olcu)?r.olcu:""].filter(Boolean).join(" ").trim(), alanlar:u?(()=>{ const o={...(u.alanlar||{})}; for(const [k,v] of Object.entries(al)) if(nrm(o[k]||"")!==nrm(v)) o[k]=v; return o; })():al, adet:Number(r.adet)||"", siparis:null, kalem:null};
       if(u){ const uy=urunKalemleri(u,true); if(uy.length===1){ row.siparis=uy[0].s._id; row.kalem=uy[0].i; } }
       return row; });
-    const N=A.durus; const duruslar=(J.duruslar||[]).filter(d=>d&&(d.bas||d.bit||d.aciklama)).map(d=>({neden:N.find(n=>nrm(n)===nrm(d.neden||""))||(d.neden?"Diğer":""), bas:d.bas||"", bit:d.bit||"", aciklama:d.aciklama||""}));
+    const N=A.durus; let calisma=J.calisma&&J.calisma.bas&&J.calisma.bit?{bas:J.calisma.bas, bit:J.calisma.bit}:null;
+    const Jd=(J.duruslar||[]).filter(d=>{ if(d&&nrm(d.neden||"")==="diger"&&d.bas&&d.bit&&!calisma){ calisma={bas:d.bas, bit:d.bit}; return false; } return true; });
+    const duruslar=Jd.filter(d=>d&&(d.bas||d.bit||d.aciklama)).map(d=>({neden:N.find(n=>nrm(n)===nrm(d.neden||""))||(d.neden?"Diğer":""), bas:d.bas||"", bit:d.bit||"", aciklama:d.aciklama||""}));
     const top=satirlar.reduce((a,r)=>a+(Number(r.adet)||0),0);
     const notlar=[`Fotoğraftan okundu: ${satirlar.length} ürün satırı, toplam ${sayi(top)} adet.`, J.toplamAdet&&Number(J.toplamAdet)!==top?`Dikkat: fişte yazan toplam ${J.toplamAdet}, satırların toplamı ${top}.`:"", satirlar.some(r=>!r.urun)?"Listede bulunamayan ürünler kırmızıyla işaretli.":"", J.not?("Yapay zekâ notu: "+J.not):"", "Lütfen bilgileri fotoğrafla karşılaştırıp kaydedin."].filter(Boolean).join(" ");
-    return {foto, preset:{tarih:/^\d{4}-\d{2}-\d{2}$/.test(J.tarih||"")?J.tarih:"", hat:hat||(J.hat?"":A.hatlar[0]), fisNo:J.fisNo||"", ustabasi:J.ustabasi||"", ekip:J.ekip||"", satirlar:satirlar.length?satirlar:[bosSatir()], duruslar, fotolar:[foto], kaynak:"foto", _okunan:notlar}};
+    return {foto, preset:{tarih:/^\d{4}-\d{2}-\d{2}$/.test(J.tarih||"")?J.tarih:"", hat:hat||(J.hat?"":A.hatlar[0]), fisNo:J.fisNo||"", ustabasi:J.ustabasi||"", ekip:J.ekip||"", calisma, satirlar:satirlar.length?satirlar:[bosSatir()], duruslar, fotolar:[foto], kaynak:"foto", _okunan:notlar}};
   }catch(e){
     const m={rate_limited:"Çok sık istek; biraz sonra tekrar deneyin.",sampling_disabled:e.message}[e&&e.code];
     return {foto, preset:{fotolar:[foto], kaynak:"foto", _hata:m||String(e.message||e), _okunan:"Fotoğraf okunamadı ("+(m||e.message||e)+"). Fotoğraf fişe eklendi, bilgileri elle girin."}};
@@ -324,7 +358,7 @@ async function topluFoto(files){
     try{
       const {preset:p}=await fotoCoz(f, sample);
       const ref=db.collection("uretimFis").doc();
-      await putDoc("uretimFis/"+ref.id, stamp({tarih:p.tarih||null, hat:p.hat||null, fisNo:p.fisNo||null, ustabasi:p.ustabasi||null, ekip:p.ekip||null, not:null,
+      await putDoc("uretimFis/"+ref.id, stamp({tarih:p.tarih||null, hat:p.hat||null, fisNo:p.fisNo||null, ustabasi:p.ustabasi||null, ekip:p.ekip||null, not:null, calisma:p.calisma?{...p.calisma, dk:dkOf(p.calisma.bas,p.calisma.bit)}:null,
         satirlar:(p.satirlar||[]).filter(r=>r.urun||r.ad||r.adet).map(r=>({urun:r.urun||null, ad:r.ad||"", alanlar:r.alanlar||{}, adet:Number(r.adet)||0, siparis:r.siparis||null, kalem:r.siparis?Number(r.kalem):null})),
         duruslar:p.duruslar||[], fotolar:p.fotolar, kaynak:"foto", taslak:true, okunanNot:p._okunan||null, okumaHata:p._hata||null, dosyaAdi:f.name, sil:false},true));
       if(p._hata){ hata++; satir(`⚠ ${esc(f.name)}: ${esc(p._hata)}`); } else { ok++; satir(`✓ ${esc(f.name)}: ${p.fisNo?"fiş "+esc(p.fisNo)+" · ":""}${p.tarih?fmtD(p.tarih)+" · ":""}${(p.satirlar||[]).map(r=>esc(r.ad)+" "+sayi(r.adet)).join(", ")}`); }
@@ -348,6 +382,7 @@ function fotoUrunBul(r){
 /* ---------- hızlı ürün ekleme (fişten) ---------- */
 function hizliUrun(i){
   const r=FE.satirlar[i]; if(!r) return;
+  const cb=$("#uf_cb"), ce=$("#uf_ce"); if(cb&&ce) FE.f={...FE.f, calisma:cb.value&&ce.value?{bas:cb.value, bit:ce.value}:null};
   const al={}; for(const [k,v] of Object.entries(r.alanlar||{})) if(v!=null&&v!=="") al[k]=v;
   openUrun(null,{ad:r.ad||"", alanlar:al, _sonra:async u=>{ reopenFE(); const x=FE.satirlar[i]; if(x){ x.urun=u._id; x.ad=u.ad; x.alanlar={...(u.alanlar||{}),...(x.alanlar||{})}; } cizSatirlar(); }});
 }
@@ -366,7 +401,7 @@ function renderPanel(){
   const top=satir.reduce((a,x)=>a+x.adet,0), deger=satir.reduce((a,x)=>a+x.deger,0), fiyatsiz=satir.filter(x=>x.fiyat==null);
   const dur=L.reduce((a,f)=>a+fisDurus(f),0);
   // günlük
-  const gun=new Map(); for(let d=b; d<=e; d=addDays(d,1)){ gun.set(d,{adet:0,deger:0}); if(gun.size>92) break; }
+  const gun=new Map(); for(let d=b; d<=e; d=addDays(d,1)){ gun.set(d,{adet:0,deger:0}); if(gun.size>400) break; }
   for(const x of satir){ const g=gun.get(x.f.tarih); if(g){ g.adet+=x.adet; g.deger+=x.deger; } }
   const G=[...gun.entries()]; const mx=Math.max(1,...G.map(([,v])=>U.ptab==="deger"&&M?v.deger:v.adet));
   // ürün bazında
@@ -378,18 +413,19 @@ function renderPanel(){
   const AL=fisAlanlar();
   const drillX=(t,xs)=>openDrill(t, xs.map(x=>({label:`${fmtD(x.f.tarih)} · ${x.f.hat||""} · ${x.r.ad} × ${sayi(x.adet)}`, sub:[x.r.siparis?sipAd(SIPARIS.get(x.r.siparis)||{_id:x.r.siparis}):"Projesiz", M&&x.fiyat!=null?`${x.kaynak==="proje"?"proje":"liste"} fiyatı ${tl(x.fiyat)} → ${tl(Math.round(x.deger*100)/100)}`:"", x.f.fisNo?"fiş "+x.f.fisNo:""].filter(Boolean).join(" · "), open:()=>openFis(x.f._id)})));
   const sipListe=[...SIPARIS.values()].filter(s=>!s.sil&&!s.iptal).sort((a,b)=>b._id.localeCompare(a._id));
-  const tabs=[["genel","Günlük üretim"],["urun","Ürün bazında"],["proje","Proje bazında"],["hat","Hat bazında"],["durus","Duruşlar"]];
+  const tabs=[["genel","Günlük üretim"],["karsi","Ay ve gün karşılaştır"],["tip","Ürün tipleri ve hız"],["urun","Ürün bazında"],["proje","Proje bazında"],["hat","Hat bazında"],["durus","Duruşlar"]];
   if(!tabs.some(t=>t[0]===U.ptab)) U.ptab="genel";
   let body="";
   if(U.ptab==="genel"){
-    body=`<div class="card"><h3>Günlük üretim ${M?`<span class="small muted">· çubuk: ${U.gdeger?"değer":"adet"}</span> <a href="#" id="u_gsw" class="small">${U.gdeger?"Adet göster":"Değer göster"}</a>`:""}</h3>
-      ${(()=>{ const val=v=>U.gdeger&&M?v.deger:v.adet; const m2=Math.max(1,...G.map(([,v])=>val(v)));
-        return `<div class="ubar" role="img" aria-label="Günlük üretim">${G.map(([d,v])=>`<div data-ugun="${d}" title="${fmtD(d)} · ${sayi(v.adet)} adet${M?" · "+tl(Math.round(v.deger)):""}"><span>${val(v)?(U.gdeger&&M?Math.round(val(v)/1000).toLocaleString("tr")+"b":sayi(val(v))):""}</span><i style="height:${Math.round(val(v)/m2*100)}%;${val(v)?"":"min-height:0;"}${d>todayStr()?"opacity:.25":""}"></i></div>`).join("")}</div>
-        <div class="ubarl">${G.map(([d])=>`<div>${G.length>16?fmtD(d).slice(0,2):fmtD(d).slice(0,5)}</div>`).join("")}</div>`; })()}
-      <p class="small muted" style="margin:6px 0 0">Çubuğa tıklayınca o günün fişleri açılır.</p></div>
-      <div class="card" style="margin-top:12px"><h3>Günlere göre</h3><table><thead><tr><th class="nosort">Gün</th><th class="nosort num">Fiş</th><th class="nosort num">Adet</th>${M?'<th class="nosort num">Değer</th>':""}<th class="nosort">Ürünler</th></tr></thead><tbody>${G.filter(([,v])=>v.adet).reverse().map(([d,v])=>{ const fs=L.filter(f=>f.tarih===d);
+    body=grafikGenel(L,b,e,M,dp)+`
+      <div class="card"><h3>Günlere göre</h3><div class="tablewrap"><table><thead><tr><th class="nosort">Gün</th><th class="nosort num">Fiş</th><th class="nosort num">Adet</th><th class="nosort num">Çalışma</th><th class="nosort num">Saat başına</th>${M?'<th class="nosort num">Değer</th>':""}<th class="nosort">Ürünler</th></tr></thead><tbody>${G.filter(([,v])=>v.adet).reverse().map(([d,v])=>{ const fs=L.filter(f=>f.tarih===d);
         const ur=new Map(); for(const f of fs) for(const r of f.satirlar||[]) ur.set(r.ad,(ur.get(r.ad)||0)+(Number(r.adet)||0));
-        return `<tr class="click" data-ugun="${d}"><td>${fmtD(d)} <span class="muted small">${esc(gunOf(d))}</span></td><td class="num">${fs.length}</td><td class="num"><b>${sayi(v.adet)}</b></td>${M?`<td class="num">${tl(Math.round(v.deger*100)/100)}</td>`:""}<td class="small">${[...ur.entries()].map(([a,n])=>esc(a)+" "+sayi(n)).join(" · ")}</td></tr>`; }).join("")||`<tr><td colspan="5" class="muted">Bu dönemde üretim yok.</td></tr>`}</tbody></table></div>`;
+        const oz=ozet(fs); return `<tr class="click" data-ugun="${d}"><td>${fmtD(d)} <span class="muted small">${esc(gunOf(d))}</span></td><td class="num">${fs.length}</td><td class="num"><b>${sayi(v.adet)}</b></td><td class="num">${oz.cal?fmtDk(oz.net)+(oz.sFis<fs.length?' <span class="small muted">('+oz.sFis+'/'+fs.length+' fiş)</span>':""):'<span class="muted">—</span>'}</td><td class="num">${oz.saat!=null?ond(oz.saat,1):'<span class="muted">—</span>'}</td>${M?`<td class="num">${tl(Math.round(v.deger*100)/100)}</td>`:""}<td class="small">${[...ur.entries()].map(([a,n])=>esc(a)+" "+sayi(n)).join(" · ")}</td></tr>`; }).join("")||`<tr><td colspan="7" class="muted">Bu dönemde üretim yok.</td></tr>`}</tbody></table></div></div>`;
+  } else if(U.ptab==="karsi"){
+    const sub=U.ksub||"ay";
+    body=`<div class="usub">${[["ay","Aylar"],["gun","İki gün"],["hg","Haftanın günleri"]].map(([k,l])=>`<button class="btn sm${sub===k?" primary":""}" data-uks="${k}">${l}</button>`).join("")}</div>`+(sub==="ay"?grafikAylar(M):sub==="gun"?grafikGunler(M):grafikHaftaGunu(L));
+  } else if(U.ptab==="tip"){
+    body=grafikTipler(L,M);
   } else if(U.ptab==="urun"){
     body=`<div class="tablewrap"><table><thead><tr><th class="nosort">Ürün</th>${AL.map(a=>`<th class="nosort">${esc(a.ad)}</th>`).join("")}<th class="nosort num">Adet</th>${M?'<th class="nosort num">Ort. birim fiyat</th><th class="nosort num">Değer</th>':""}</tr></thead><tbody>${UL.map((o,i)=>`<tr class="click" data-uur="${i}"><td>${o.kod?`<span class="mono small">${esc(o.kod)}</span> `:""}<b>${esc(o.ad)}</b></td>${AL.map(a=>`<td class="small">${esc(o.al[a.k]||"")}</td>`).join("")}<td class="num"><b>${sayi(o.adet)}</b> <span class="small muted">${esc(o.birim)}</span></td>${M?`<td class="num">${o.adet-o.fy?tl(Math.round(o.deger/(o.adet-o.fy)*100)/100):""}</td><td class="num">${o.deger?tl(Math.round(o.deger*100)/100):""}${o.fy?` <span class="tag warn" title="Fiyatı bulunamayan adet">${sayi(o.fy)} fiyatsız</span>`:""}</td>`:""}</tr>`).join("")||`<tr><td colspan="9" class="muted">Bu dönemde üretim yok.</td></tr>`}</tbody></table></div>`;
   } else if(U.ptab==="proje"){
@@ -416,6 +452,18 @@ function renderPanel(){
   $$("[data-upt]").forEach(a=>a.onclick=e=>{ e.preventDefault(); U.ptab=a.dataset.upt; render(); });
   if($("#u_deger")) $("#u_deger").onchange=e=>{ U.deger=e.target.value; render(); };
   if($("#u_gsw")) $("#u_gsw").onclick=e=>{ e.preventDefault(); U.gdeger=!U.gdeger; render(); };
+  ttBagla();
+  $$("[data-uks]").forEach(x=>x.onclick=()=>{ U.ksub=x.dataset.uks; render(); });
+  $$("[data-uay]").forEach(x=>x.onchange=()=>{ const a=x.dataset.uay; let S=(U.aylar||[]).slice(); if(x.checked){ S.push(a); if(S.length>6){ S.sort(); S.shift(); } } else S=S.filter(y=>y!==a); if(!S.length) S=[a]; U.aylar=S; render(); });
+  const gG=()=>uretimGunleri();
+  if($("#u_gA")) $("#u_gA").onchange=e=>{ if(e.target.value){ U.gunA=e.target.value; render(); } };
+  if($("#u_gB")) $("#u_gB").onchange=e=>{ if(e.target.value){ U.gunB=e.target.value; render(); } };
+  if($("#u_gonce")) $("#u_gonce").onclick=()=>{ const G=gG(); const i=G.indexOf(U.gunB); if(i>0){ U.gunB=G[i-1]; U.gunA=G[Math.max(0,i-2)]; render(); } };
+  if($("#u_gsonra")) $("#u_gsonra").onclick=()=>{ const G=gG(); const i=G.indexOf(U.gunB); if(i>=0&&i<G.length-1){ U.gunA=U.gunB; U.gunB=G[i+1]; render(); } };
+  if($("#u_ghafta")) $("#u_ghafta").onclick=()=>{ U.gunA=addDays(U.gunB,-7); render(); };
+  $$("[data-utip],[data-urow]").forEach(el=>el.onclick=()=>{ const k=el.dataset.utip||el.dataset.urow; if(U.ptab!=="tip") return; U.tipSec=U.tipSec===k?null:k; render(); if(U.tipSec) setTimeout(()=>{ const c=$(".usec"); if(c) c.scrollIntoView({behavior:"smooth",block:"start"}); },30); });
+  if($("#u_tipkapat")) $("#u_tipkapat").onclick=e=>{ e.preventDefault(); U.tipSec=null; render(); };
+  $$("[data-ucol]").forEach(el=>el.onclick=()=>{ const d=el.dataset.ucol; const gs=(Math.round((parseD(e)-parseD(b))/864e5)+1)>95&&U.ptab==="genel"; const fs=L.filter(f=>gs?mondayOf(f.tarih)===d:f.tarih===d); if(!fs.length) return; if(fs.length===1) openFis(fs[0]._id); else openDrill("Üretim fişleri · "+(gs?fmtD(d)+" haftası":fmtD(d)), fs.map(f=>({label:`${fmtD(f.tarih)} · ${f.hat||""} · ${sayi(fisAdet(f))} adet${f.fisNo?" · fiş "+f.fisNo:""}`, sub:(f.satirlar||[]).map(r=>r.ad+" "+sayi(r.adet)).join(", "), open:()=>openFis(f._id)}))); });
   if($("#u_yeni2")) $("#u_yeni2").onclick=()=>openFis(null);
   if($("#u_xls")) $("#u_xls").onclick=()=>excelIndir(L, dp);
   $$("[data-ugun]").forEach(el=>el.onclick=()=>{ const d=el.dataset.ugun; const fs=L.filter(f=>f.tarih===d); if(fs.length===1) openFis(fs[0]._id); else openDrill("Üretim fişleri · "+fmtD(d), fs.map(f=>({label:`${f.hat||""} · ${sayi(fisAdet(f))} adet${f.fisNo?" · fiş "+f.fisNo:""}`, sub:(f.satirlar||[]).map(r=>r.ad+" "+sayi(r.adet)).join(", "), open:()=>openFis(f._id)}))); });
@@ -423,6 +471,232 @@ function renderPanel(){
   $$("[data-upr]").forEach(el=>el.onclick=()=>{ const [k,o]=window.__uPL[Number(el.dataset.upr)]; drillX(k?sipAd(SIPARIS.get(k)||{_id:k}):"Projesiz üretim", o.L); });
   $$("[data-udr]").forEach(el=>el.onclick=()=>{ const [k,o]=window.__uDL[Number(el.dataset.udr)]; openDrill("Duruş: "+k, o.L.map(x=>({label:`${fmtD(x.f.tarih)} · ${x.f.hat||""} · ${x.d.bas||""}–${x.d.bit||""} (${fmtDk(dkOf(x.d.bas,x.d.bit))})`, sub:x.d.aciklama||"", open:()=>openFis(x.f._id)}))); });
 }
+
+/* ================= Grafikler: ürün tipi, karşılaştırma, hız ================= */
+const AY_AD=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+const ayAd = k => AY_AD[Number(k.slice(5,7))-1]+" "+k.slice(0,4);
+const ayKisa = k => AY_AD[Number(k.slice(5,7))-1].slice(0,3)+" "+k.slice(2,4);
+const GUN_KISA=["Paz","Pzt","Sal","Çar","Per","Cum","Cmt"];
+const gunNo = s => parseD(s).getUTCDay();
+const calismaDk = f => f&&f.calisma&&f.calisma.bas&&f.calisma.bit ? dkOf(f.calisma.bas,f.calisma.bit) : 0;
+const netDk = f => { const c=calismaDk(f); return c ? Math.max(0,c-fisDurus(f)) : 0; };
+const saatBasi = (adet, dk) => dk>0 ? adet/(dk/60) : null;
+const ond = (v, n=1) => v==null||!isFinite(v) ? "—" : v.toLocaleString("tr",{maximumFractionDigits:n, minimumFractionDigits:0});
+const yuzde = (a, b) => !b ? null : (a-b)/b*100;
+const degisim = (a, b) => { const p=yuzde(a,b); if(p==null) return '<span class="muted">—</span>'; const r=Math.round(p); return `<span class="udlt ${r>0?"up":r<0?"dn":""}">${r>0?"▲ +":r<0?"▼ ":""}${r}%</span>`; };
+function tipOf(r){ const u=r&&URUN.get(r.urun); return (u&&u.tip)||(u&&u.ad)||(r&&r.ad)||"—"; }
+/** Ürün tipleri, tüm zamanların üretimine göre sabit sırada; renk sıraya bağlı (filtreyle değişmez) */
+function aileSirasi(){
+  const m=new Map(); for(const f of fisler()) for(const r of f.satirlar||[]){ const t=tipOf(r); m.set(t,(m.get(t)||0)+(Number(r.adet)||0)); }
+  for(const u of aktifUrun()){ const t=u.tip||u.ad; if(t&&!m.has(t)) m.set(t,0); }
+  return [...m.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"tr")).map(x=>x[0]);
+}
+const DIGER="Diğer tipler";
+const aileSirala = (x,y)=>{ const S=aileSirasi(); const i=t=>t===DIGER?1e6:S.indexOf(t); return i(x)-i(y); };
+function aileRenk(){ const S=aileSirasi(); const R=new Map(); S.forEach((t,i)=>R.set(t, i<8?`var(--us${i+1})`:"var(--us0)")); R.set(DIGER,"var(--us0)"); return {S, R, grup:t=>S.indexOf(t)>=8?DIGER:t}; }
+/* zaman sırası için tek renk tonları (eskiden yeniye koyulaşır) */
+const SIRALI=["#86b6ef","#5598e7","#2a78d6","#256abf","#184f95","#0d366b"];
+const siraRenk = n => n<=1?[SIRALI[3]]:n===2?[SIRALI[1],SIRALI[4]]:n===3?[SIRALI[0],SIRALI[2],SIRALI[4]]:SIRALI.slice(6-Math.min(6,n));
+
+function niceMax(v){ if(v<=0) return 1; const p=Math.pow(10,Math.floor(Math.log10(v))); for(const m of [1,1.2,1.5,2,2.5,3,4,5,6,8,10]) if(m*p>=v-1e-9) return m*p; return 10*p; }
+const kisaSayi = v => v>=1e6?ond(v/1e6,1)+" mn":v>=1e4?ond(v/1000,0)+" b":sayi(Math.round(v));
+const genislik = () => { const m=document.getElementById("main"); return Math.max(300, Math.min(1120, (m&&m.clientWidth||innerWidth)-34)); };
+function rrTop(x,y,w,h,r){ r=Math.max(0,Math.min(r,w/2,h)); return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`; }
+function rrRight(x,y,w,h,r){ r=Math.max(0,Math.min(r,h/2,w)); return `M${x},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h-r}Q${x+w},${y+h} ${x+w-r},${y+h}H${x}Z`; }
+
+/** Yığılmış sütun grafiği. cols:[{k,lab,v:{seri:değer},tt,bg}], keys: seri sırası (alttan üste) */
+function svgYigin(cols, keys, renkOf, o={}){
+  const pl=46, pr=10, pt=14, pb=28, W=Math.max(genislik(), pl+pr+cols.length*9), H=o.h||240;
+  const tot=c=>keys.reduce((a,k)=>a+(c.v[k]||0),0);
+  const mx=niceMax(Math.max(1,...cols.map(tot), o.avg||0));
+  const iw=W-pl-pr, ih=H-pt-pb, n=Math.max(1,cols.length), step=iw/n, bw=Math.max(2,Math.min(44,step*0.7));
+  const y=v=>pt+ih-(v/mx)*ih;
+  const her=Math.max(1,Math.ceil(n/Math.max(4,Math.floor(iw/46))));
+  let s=`<svg class="uvsvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria||"Grafik")}">`;
+  cols.forEach((c,i)=>{ if(c.bg) s+=`<rect x="${pl+i*step}" y="${pt}" width="${step}" height="${ih}" class="wk"/>`; });
+  for(let i=0;i<=4;i++){ const v=mx*i/4, yy=y(v); s+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" class="${i?"gl":"bl"}"/><text x="${pl-6}" y="${yy+3.5}" class="ax" text-anchor="end">${o.fmt?o.fmt(v):kisaSayi(v)}</text>`; }
+  cols.forEach((c,i)=>{ const x=pl+i*step+(step-bw)/2; let acc=0; const segs=keys.filter(k=>(c.v[k]||0)>0);
+    segs.forEach((k,j)=>{ const v=c.v[k], y0=y(acc), y1=y(acc+v); acc+=v; const h=y0-y1; const top=j===segs.length-1; const gap=!top&&h>4?2:0;
+      s+= top ? `<path d="${rrTop(x,y1,bw,h,4)}" fill="${renkOf(k)}"/>` : `<rect x="${x}" y="${y1+gap}" width="${bw}" height="${Math.max(0,h-gap)}" fill="${renkOf(k)}"/>`; });
+    if(o.ust && acc>0 && (n<=20)) s+=`<text x="${x+bw/2}" y="${y(acc)-4}" class="ax vl" text-anchor="middle">${o.fmt?o.fmt(acc):kisaSayi(acc)}</text>`;
+    if(i%her===0) s+=`<text x="${x+bw/2}" y="${H-9}" class="ax" text-anchor="middle">${esc(c.lab)}</text>`;
+  });
+  if(o.avg){ const yy=y(o.avg); s+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" class="avg"/><text x="${pl+6}" y="${yy-5}" class="ax avgt">${esc(o.avgLab||"Ortalama")} ${o.fmt?o.fmt(o.avg):sayi(Math.round(o.avg))}</text>`; }
+  cols.forEach((c,i)=>{ s+=`<rect x="${pl+i*step}" y="${pt}" width="${step}" height="${ih+pb}" class="hit" data-tt="${esc(c.tt||"")}"${c.k?` data-ucol="${esc(c.k)}"`:""}/>`; });
+  return s+"</svg>";
+}
+/** Yatay gruplu çubuklar. rows:[{ad, vals:[..], tts:[..], k}], renkler: seri renkleri */
+function svgYatay(rows, renkler, o={}){
+  const W=genislik(), ns=renkler.length, bh=ns>2?9:12, gap=2, rowH=ns*bh+(ns-1)*gap+14, lw=Math.min(190,Math.round(W*0.32)), pr=70, pt=6;
+  const H=pt+rows.length*rowH+6; const mx=niceMax(Math.max(1,...rows.flatMap(r=>r.vals.map(v=>v||0))));
+  const iw=W-lw-pr; let s=`<svg class="uvsvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria||"Grafik")}">`;
+  s+=`<line x1="${lw}" x2="${lw}" y1="${pt}" y2="${H-4}" class="bl"/>`;
+  rows.forEach((r,i)=>{ const y0=pt+i*rowH+7; s+=`<text x="${lw-8}" y="${y0+(ns*bh+(ns-1)*gap)/2+4}" class="ax lab" text-anchor="end">${esc(r.ad.length>26?r.ad.slice(0,25)+"…":r.ad)}</text>`;
+    r.vals.forEach((v,j)=>{ const y=y0+j*(bh+gap), w=Math.max(v>0?2:0,(v||0)/mx*iw); if(w>0) s+=`<path d="${rrRight(lw,y,w,bh,3)}" fill="${renkler[j]}"/>`; s+=`<text x="${lw+w+5}" y="${y+bh-1.5}" class="ax vl">${v==null?"":o.fmt?o.fmt(v):sayi(Math.round(v))}</text>`; });
+    s+=`<rect x="0" y="${pt+i*rowH}" width="${W}" height="${rowH}" class="hit" data-tt="${esc(r.tt||"")}"${r.k!=null?` data-urow="${esc(r.k)}"`:""}/>`; });
+  return s+"</svg>";
+}
+/** Çizgi grafiği. series:[{ad, renk, pts:[değer|null] }] x: 1..n etiketleri labs */
+function svgCizgi(series, labs, o={}){
+  const W=genislik(), H=o.h||250, pl=46, pr=o.sagEtiket?92:12, pt=14, pb=26;
+  const mx=niceMax(Math.max(1,...series.flatMap(s=>s.pts.filter(v=>v!=null)))); const n=labs.length;
+  const iw=W-pl-pr, ih=H-pt-pb, x=i=>pl+(n<=1?iw/2:i*iw/(n-1)), y=v=>pt+ih-(v/mx)*ih;
+  let s=`<svg class="uvsvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria||"Grafik")}">`;
+  for(let i=0;i<=4;i++){ const v=mx*i/4, yy=y(v); s+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" class="${i?"gl":"bl"}"/><text x="${pl-6}" y="${yy+3.5}" class="ax" text-anchor="end">${kisaSayi(v)}</text>`; }
+  const her=Math.max(1,Math.ceil(n/Math.max(4,Math.floor(iw/34))));
+  labs.forEach((l,i)=>{ if(i%her===0||i===n-1) s+=`<text x="${x(i)}" y="${H-8}" class="ax" text-anchor="middle">${esc(l)}</text>`; });
+  const sonY=[];
+  for(const se of series){ let d="", on=false; se.pts.forEach((v,i)=>{ if(v==null){ on=false; return; } d+=(on?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1); on=true; });
+    s+=`<path d="${d}" fill="none" stroke="${se.renk}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const li=se.pts.map((v,i)=>v==null?-1:i).filter(i=>i>=0).pop(); if(li!=null){ s+=`<circle cx="${x(li)}" cy="${y(se.pts[li])}" r="4" fill="${se.renk}" stroke="var(--panel)" stroke-width="2"/>`; sonY.push({y:y(se.pts[li]), x:x(li), ad:se.ad, v:se.pts[li]}); } }
+  if(o.sagEtiket){ sonY.sort((a,b)=>a.y-b.y); for(let i=1;i<sonY.length;i++) if(sonY[i].y-sonY[i-1].y<13) sonY[i].y=sonY[i-1].y+13; for(const e of sonY) s+=`<text x="${W-pr+8}" y="${e.y+4}" class="ax lab">${esc(e.ad)} · ${kisaSayi(e.v)}</text>`; }
+  const st=n<=1?iw:iw/(n-1);
+  labs.forEach((l,i)=>{ const tt=`<b>${esc(o.ttBaslik?o.ttBaslik(i):l)}</b>`+series.map(se=>se.pts[i]==null?"":`<div><i style="background:${se.renk}"></i>${esc(se.ad)}: <b>${sayi(Math.round(se.pts[i]))}</b></div>`).join("");
+    s+=`<rect x="${x(i)-st/2}" y="${pt}" width="${st}" height="${ih}" class="hit" data-tt="${esc(tt)}"/>`; });
+  return s+"</svg>";
+}
+const efsane = (L) => `<div class="uleg">${L.map(([ad,r])=>`<span><i style="background:${r}"></i>${esc(ad)}</span>`).join("")}</div>`;
+function ttBagla(){
+  let t=document.getElementById("uvtt"); if(!t){ t=document.createElement("div"); t.id="uvtt"; document.body.appendChild(t); }
+  t.style.display="none";
+  $$("#main [data-tt]").forEach(el=>{ if(!el.getAttribute("data-tt")) return;
+    el.addEventListener("mousemove",e=>{ t.innerHTML=el.getAttribute("data-tt"); t.style.display="block"; const w=t.offsetWidth,h=t.offsetHeight; let x=e.clientX+14,y=e.clientY+14; if(x+w>innerWidth-8) x=e.clientX-w-14; if(y+h>innerHeight-8) y=e.clientY-h-14; t.style.left=Math.max(4,x)+"px"; t.style.top=Math.max(4,y)+"px"; });
+    el.addEventListener("mouseleave",()=>{ t.style.display="none"; }); });
+}
+/** fiş listesi → ürün tipine göre toplamlar */
+function tipToplam(L, grup){ const m={}; for(const f of L) for(const r of f.satirlar||[]){ const t=grup?grup(tipOf(r)):tipOf(r); m[t]=(m[t]||0)+(Number(r.adet)||0); } return m; }
+const ttTip = (baslik, v, R, ek) => { const E=Object.entries(v).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]); const top=E.reduce((a,[,n])=>a+n,0);
+  return `<b>${esc(baslik)}</b><div class="tt1">${sayi(top)} adet${ek?" · "+ek:""}</div>`+E.map(([t,n])=>`<div><i style="background:${R.get(t)||"var(--us0)"}"></i>${esc(t)}: <b>${sayi(n)}</b></div>`).join(""); };
+/** fiş grubu için özet: adet, gün, fiş, çalışma, net, saatlik */
+function ozet(L){ const g=new Set(), adet=L.reduce((a,f)=>a+fisAdet(f),0); let cal=0, net=0, sAdet=0, sFis=0, dur=0;
+  for(const f of L){ g.add(f.tarih); dur+=fisDurus(f); const c=calismaDk(f); if(c){ cal+=c; net+=netDk(f); sAdet+=fisAdet(f); sFis++; } }
+  return {adet, gun:g.size, fis:L.length, cal, net, sAdet, sFis, dur, gunOrt:g.size?adet/g.size:0, saat:saatBasi(sAdet,net)}; }
+
+/* ---------- Genel: günlük yığılmış grafik ---------- */
+function grafikGenel(L, b, e, M, dp){
+  const {R, grup}=aileRenk();
+  const gunSay=Math.round((parseD(e)-parseD(b))/864e5)+1; const hafta=gunSay>95;
+  const cols=[]; const idx=new Map();
+  if(hafta){ for(let d=mondayOf(b); d<=e; d=addDays(d,7)){ idx.set(d,cols.length); cols.push({k:d, lab:fmtD(d).slice(0,5), v:{}, deger:0, fis:0, gunler:new Set()}); } }
+  else for(let d=b; d<=e; d=addDays(d,1)){ idx.set(d,cols.length); cols.push({k:d, lab:gunSay>16?String(Number(d.slice(8))):fmtD(d).slice(0,5), v:{}, deger:0, fis:0, bg:gunNo(d)===0}); }
+  for(const f of L){ const c=cols[idx.get(hafta?mondayOf(f.tarih):f.tarih)]; if(!c) continue; c.fis++; if(c.gunler) c.gunler.add(f.tarih);
+    for(const r of f.satirlar||[]){ const t=grup(tipOf(r)); const a=Number(r.adet)||0; c.v[t]=(c.v[t]||0)+a; if(M){ const x=satirFiyat(r,dp); if(x.f!=null) c.deger+=x.f*a; } } }
+  const keys=[...new Set(cols.flatMap(c=>Object.keys(c.v)))].sort(aileSirala);
+  const deg=U.gdeger&&M;
+  for(const c of cols){ const top=Object.values(c.v).reduce((a,n)=>a+n,0); c.top=top;
+    const ek=[c.fis?c.fis+" fiş":"", M&&c.deger?tl(Math.round(c.deger)):"", c.gunler?c.gunler.size+" üretim günü":""].filter(Boolean).join(" · ");
+    c.tt=ttTip(hafta?`${fmtD(c.k)} haftası`:`${fmtD(c.k)} ${gunOf(c.k)}`, c.v, R, ek)+(top?"":'<div class="muted">Üretim yok</div>');
+    if(deg){ const oran=top?c.deger/top:0; const v2={}; for(const [k,n] of Object.entries(c.v)) v2[k]=n*oran; c.v=v2; } }
+  const uretimli=cols.filter(c=>c.top>0); const ort=uretimli.length?uretimli.reduce((a,c)=>a+(deg?c.deger:c.top),0)/uretimli.length:0;
+  const svg=svgYigin(cols, keys, k=>R.get(k)||"var(--us0)", {aria:"Günlük üretim, ürün tipine göre", avg:uretimli.length>1?ort:0, avgLab:hafta?"Üretim haftası ort.":"Üretim günü ort.", fmt:deg?(v=>kisaSayi(v)+" ₺"):null, ust:cols.length<=20});
+  return `<div class="card"><h3>${hafta?"Haftalık":"Günlük"} üretim <span class="small muted">· ürün tipine göre${deg?" · değer (₺)":" · adet"}</span>${M?` <a href="#" id="u_gsw" class="small">${deg?"Adet göster":"Değer göster"}</a>`:""}</h3>
+    ${keys.length?efsane(keys.map(k=>[k,R.get(k)||"var(--us0)"])):""}<div class="uvwrap">${svg}</div>
+    <p class="small muted" style="margin:6px 0 0">Üzerine gelince ayrıntı görünür; tıklayınca o ${hafta?"haftanın":"günün"} fişleri açılır.${hafta?" Dönem 3 aydan uzun olduğu için haftalık gösteriliyor.":""} Pazar günleri gri zeminli. Kesikli çizgi, üretim yapılan ${hafta?"haftaların":"günlerin"} ortalaması.</p></div>`;
+}
+
+/* ---------- Karşılaştır ---------- */
+function ayListesi(){ const s=new Set(); for(const f of fisler()) if(!U.hat||f.hat===U.hat) s.add(f.tarih.slice(0,7)); return [...s].sort(); }
+function grafikAylar(M){
+  const tum=ayListesi(); const {R}=aileRenk(); const S=aileSirasi();
+  if(!tum.length) return `<div class="empty">Henüz üretim fişi yok.</div>`;
+  let sec=(U.aylar||[]).filter(a=>tum.includes(a)); if(!sec.length) sec=tum.slice(-3); sec=sec.slice().sort().slice(-6); U.aylar=sec;
+  const renk=siraRenk(sec.length); const ayR=new Map(sec.map((a,i)=>[a,renk[i]]));
+  const F=fisler().filter(f=>!U.hat||f.hat===U.hat);
+  const A=sec.map(a=>{ const L=F.filter(f=>f.tarih.slice(0,7)===a); const o=ozet(L); const tip=tipToplam(L); let deger=0; if(M) for(const f of L) for(const r of f.satirlar||[]){ const x=satirFiyat(r,""); if(x.f!=null) deger+=x.f*(Number(r.adet)||0); }
+    const gun=new Array(31).fill(0); for(const f of L) gun[Number(f.tarih.slice(8))-1]+=fisAdet(f);
+    const son=a===todayStr().slice(0,7)?Number(todayStr().slice(8)):new Date(Date.UTC(+a.slice(0,4),+a.slice(5,7),0)).getUTCDate();
+    let c=0; const kum=gun.map((v,i)=>{ c+=v; return i<son?c:null; });
+    return {a, L, o, tip, deger, gun, kum}; });
+  const chips=`<div class="uchips">${tum.map(a=>`<label class="${sec.includes(a)?"on":""}"><input type="checkbox" data-uay="${a}" ${sec.includes(a)?"checked":""}>${ayKisa(a)}</label>`).join("")}<span class="small muted">En çok 6 ay seçilebilir.</span></div>`;
+  const tablo=`<div class="tablewrap"><table><thead><tr><th class="nosort">Ay</th><th class="nosort num">Üretim günü</th><th class="nosort num">Fiş</th><th class="nosort num">Toplam adet</th><th class="nosort num">Üretim günü başına</th><th class="nosort num">Saat başına</th>${M?'<th class="nosort num">Değer</th>':""}<th class="nosort num">Önceki seçili aya göre</th></tr></thead><tbody>${A.map((x,i)=>`<tr><td><i class="usw" style="background:${ayR.get(x.a)}"></i><b>${ayAd(x.a)}</b>${x.a===todayStr().slice(0,7)?' <span class="small muted">(devam ediyor)</span>':""}</td><td class="num">${x.o.gun}</td><td class="num">${x.o.fis}</td><td class="num"><b>${sayi(x.o.adet)}</b></td><td class="num">${ond(x.o.gunOrt,0)}</td><td class="num">${x.o.saat!=null?ond(x.o.saat,1)+` <span class="small muted">(${x.o.sFis} fiş)</span>`:'<span class="muted">—</span>'}</td>${M?`<td class="num">${tl(Math.round(x.deger))}</td>`:""}<td class="num">${i?`adet ${degisim(x.o.adet,A[i-1].o.adet)} · gün başına ${degisim(x.o.gunOrt,A[i-1].o.gunOrt)}`:""}</td></tr>`).join("")}</tbody></table></div>`;
+  const cizgi=svgCizgi(A.map(x=>({ad:ayKisa(x.a), renk:ayR.get(x.a), pts:x.kum})), Array.from({length:31},(_,i)=>String(i+1)), {aria:"Ayın günlerine göre birikimli üretim", sagEtiket:true, ttBaslik:i=>`Ayın ${i+1}. günü sonuna kadar`});
+  const tipler=S.filter(t=>A.some(x=>x.tip[t]));
+  const yatay=svgYatay(tipler.map(t=>({ad:t, k:t, vals:A.map(x=>x.tip[t]||0), tt:`<b>${esc(t)}</b>`+A.map(x=>`<div><i style="background:${ayR.get(x.a)}"></i>${ayAd(x.a)}: <b>${sayi(x.tip[t]||0)}</b></div>`).join("")})), sec.map(a=>ayR.get(a)), {aria:"Ürün tiplerine göre aylık üretim"});
+  const son=A[A.length-1], once=A[A.length-2];
+  const tipTablo=`<div class="tablewrap"><table><thead><tr><th class="nosort">Ürün tipi</th>${A.map(x=>`<th class="nosort num">${ayKisa(x.a)}</th>`).join("")}${once?`<th class="nosort num">${ayKisa(son.a)} / ${ayKisa(once.a)}</th>`:""}</tr></thead><tbody>${tipler.map(t=>`<tr><td><i class="usw" style="background:${R.get(t)||"var(--us0)"}"></i>${esc(t)}</td>${A.map(x=>`<td class="num">${x.tip[t]?sayi(x.tip[t]):'<span class="muted">—</span>'}</td>`).join("")}${once?`<td class="num">${degisim(son.tip[t]||0,once.tip[t]||0)}</td>`:""}</tr>`).join("")}</tbody></table></div>`;
+  return `${chips}<div class="card"><h3>Aylık özet</h3>${tablo}<p class="small muted" style="margin:6px 0 0">Bu sekmede yukarıdaki dönem seçimi kullanılmaz, hat seçimi geçerlidir. Devam eden ay tam ay değildir; karşılaştırmada “üretim günü başına” rakamına bakın.</p></div>
+    <div class="card"><h3>Ayın günlerine göre birikimli üretim</h3>${efsane(A.map(x=>[ayAd(x.a),ayR.get(x.a)]))}<div class="uvwrap">${cizgi}</div><p class="small muted" style="margin:6px 0 0">Her çizgi o ayın 1'inden itibaren toplam üretimi gösterir. Aynı günde hangi ayın önde olduğunu buradan görebilirsiniz.</p></div>
+    <div class="card"><h3>Ürün tiplerine göre</h3>${efsane(A.map(x=>[ayAd(x.a),ayR.get(x.a)]))}<div class="uvwrap">${yatay}</div>${tipTablo}</div>`;
+}
+function uretimGunleri(){ return [...new Set(fisler().filter(f=>!U.hat||f.hat===U.hat).map(f=>f.tarih))].sort(); }
+function grafikGunler(M){
+  const G=uretimGunleri(); if(!G.length) return `<div class="empty">Henüz üretim fişi yok.</div>`;
+  if(!U.gunA||!U.gunB){ U.gunB=G[G.length-1]; U.gunA=G[G.length-2]||G[G.length-1]; }
+  const gunler=[U.gunA,U.gunB]; const renk=siraRenk(2); const {R}=aileRenk(); const S=aileSirasi();
+  const F=fisler().filter(f=>!U.hat||f.hat===U.hat);
+  const X=gunler.map(d=>{ const L=F.filter(f=>f.tarih===d); const o=ozet(L); const v=new Map();
+    for(const f of L) for(const r of f.satirlar||[]){ const al=r.alanlar||{}; const k=r.urun+"|"+fisAlanlar().map(a=>al[a.k]||"").join("|"); if(!v.has(k)) v.set(k,{ad:r.ad, tip:tipOf(r), al:fisAlanlar().map(a=>al[a.k]).filter(Boolean).join(", "), n:0}); v.get(k).n+=Number(r.adet)||0; }
+    let deger=0; if(M) for(const f of L) for(const r of f.satirlar||[]){ const x=satirFiyat(r,""); if(x.f!=null) deger+=x.f*(Number(r.adet)||0); }
+    return {d, L, o, tip:tipToplam(L), v, deger}; });
+  const sat=(lab, f, fm)=>`<tr><td>${lab}</td>${X.map(x=>`<td class="num">${fm?fm(f(x)):f(x)}</td>`).join("")}<td class="num">${typeof f(X[0])==="number"&&typeof f(X[1])==="number"?degisim(f(X[1]),f(X[0])):""}</td></tr>`;
+  const kisaG=d=>`${fmtD(d)} ${gunOf(d)}`;
+  const tablo=`<table><thead><tr><th class="nosort"></th>${X.map((x,i)=>`<th class="nosort num"><i class="usw" style="background:${renk[i]}"></i>${kisaG(x.d)}</th>`).join("")}<th class="nosort num">Fark</th></tr></thead><tbody>
+    ${sat("Toplam adet",x=>x.o.adet,sayi)}${sat("Fiş",x=>x.o.fis)}${sat("Çalışma süresi",x=>x.o.cal,v=>v?fmtDk(v):"—")}${sat("Duruş",x=>x.o.dur,v=>v?fmtDk(v):"—")}${sat("Net çalışma",x=>x.o.net,v=>v?fmtDk(v):"—")}
+    ${sat("Saat başına adet",x=>x.o.saat,v=>v==null?"—":ond(v,1))}${M?sat("Değer",x=>Math.round(x.deger),tl):""}</tbody></table>`;
+  const tipler=S.filter(t=>X.some(x=>x.tip[t]));
+  const yatay=svgYatay(tipler.map(t=>({ad:t, vals:X.map(x=>x.tip[t]||0), tt:`<b>${esc(t)}</b>`+X.map((x,i)=>`<div><i style="background:${renk[i]}"></i>${kisaG(x.d)}: <b>${sayi(x.tip[t]||0)}</b></div>`).join("")})), renk, {aria:"İki günün ürün tiplerine göre üretimi"});
+  const keys=[...new Set(X.flatMap(x=>[...x.v.keys()]))]; const kv=keys.map(k=>{ const a=X[0].v.get(k), b=X[1].v.get(k); const o=a||b; return {o, a:a?a.n:0, b:b?b.n:0}; }).sort((p,q)=>S.indexOf(p.o.tip)-S.indexOf(q.o.tip)||(q.a+q.b)-(p.a+p.b));
+  const detay=`<div class="tablewrap"><table><thead><tr><th class="nosort">Ürün</th><th class="nosort">Özellik</th>${X.map((x,i)=>`<th class="nosort num"><i class="usw" style="background:${renk[i]}"></i>${fmtD(x.d).slice(0,5)}</th>`).join("")}<th class="nosort num">Fark</th></tr></thead><tbody>${kv.map(r=>`<tr><td><i class="usw" style="background:${R.get(r.o.tip)||"var(--us0)"}"></i>${esc(r.o.ad)}</td><td class="small">${esc(r.o.al)}</td><td class="num">${r.a?sayi(r.a):'<span class="muted">—</span>'}</td><td class="num">${r.b?sayi(r.b):'<span class="muted">—</span>'}</td><td class="num">${r.b-r.a>0?"+":""}${sayi(r.b-r.a)}</td></tr>`).join("")}</tbody></table></div>`;
+  const ix=G.indexOf(U.gunB);
+  return `<div class="filters"><label class="small">1. gün <input type="date" id="u_gA" value="${U.gunA}"></label><label class="small">2. gün <input type="date" id="u_gB" value="${U.gunB}"></label>
+      <button class="btn sm" id="u_gonce" ${ix<=0?"disabled":""}>‹ Önceki üretim günleri</button><button class="btn sm" id="u_gsonra" ${ix<0||ix>=G.length-1?"disabled":""}>Sonraki ›</button><button class="btn sm" id="u_ghafta">2. günü geçen haftanın aynı günüyle karşılaştır</button></div>
+    <div class="card"><h3>Özet</h3><div class="tablewrap">${tablo}</div>${X.some(x=>!x.L.length)?`<p class="small muted">${X.filter(x=>!x.L.length).map(x=>kisaG(x.d)).join(", ")}: üretim fişi yok.</p>`:""}</div>
+    <div class="card"><h3>Ürün tiplerine göre</h3>${efsane(X.map((x,i)=>[kisaG(x.d),renk[i]]))}<div class="uvwrap">${yatay}</div></div>
+    <div class="card"><h3>Ürün ve özelliklere göre</h3>${detay}</div>`;
+}
+function grafikHaftaGunu(L){
+  const {R, grup}=aileRenk(); const sira=[1,2,3,4,5,6,0]; const m=new Map(sira.map(g=>[g,{v:{}, gunler:new Set()}]));
+  for(const f of L){ const o=m.get(gunNo(f.tarih)); o.gunler.add(f.tarih); for(const r of f.satirlar||[]){ const t=grup(tipOf(r)); o.v[t]=(o.v[t]||0)+(Number(r.adet)||0); } }
+  const cols=sira.map(g=>{ const o=m.get(g); const n=o.gunler.size; const v={}; for(const [k,x] of Object.entries(o.v)) v[k]=n?x/n:0; return {lab:GUN_KISA[g], v, tt:ttTip(`${GUNLER[g]} · ortalama`, Object.fromEntries(Object.entries(v).map(([k,x])=>[k,Math.round(x)])), R, `${n} üretim günü`)}; });
+  const keys=[...new Set(cols.flatMap(c=>Object.keys(c.v)))].sort(aileSirala);
+  return `<div class="card"><h3>Haftanın günlerine göre ortalama üretim <span class="small muted">· seçili dönem</span></h3>${efsane(keys.map(k=>[k,R.get(k)||"var(--us0)"]))}<div class="uvwrap">${svgYigin(cols, keys, k=>R.get(k)||"var(--us0)", {aria:"Haftanın günlerine göre ortalama üretim", ust:true, h:220})}</div>
+    <p class="small muted" style="margin:6px 0 0">Her sütun, o gün üretim yapılan günlerin ortalamasıdır. Daha anlamlı sonuç için dönemi “Son 90 gün” ya da “Bu yıl” seçin.</p></div>`;
+}
+
+/* ---------- Ürün tipleri ve üretim hızı ---------- */
+function tipIstatistik(L, anahtar){
+  // anahtar(r) → grup adı. Saatlik hız: yalnız tüm satırları aynı gruptan olan, çalışma saati girilmiş fişler
+  const m=new Map(); const g=k=>{ if(!m.has(k)) m.set(k,{ad:k, adet:0, gunler:new Map(), sFis:0, sAdet:0, net:0, L:[]}); return m.get(k); };
+  for(const f of L){ const gs=new Set();
+    for(const r of f.satirlar||[]){ const k=anahtar(r); gs.add(k); const o=g(k); const a=Number(r.adet)||0; o.adet+=a; o.gunler.set(f.tarih,(o.gunler.get(f.tarih)||0)+a); o.L.push({f,r,adet:a}); }
+    if(gs.size===1 && netDk(f)){ const o=g([...gs][0]); o.sFis++; o.sAdet+=fisAdet(f); o.net+=netDk(f); } }
+  for(const o of m.values()){ o.gun=o.gunler.size; o.gunOrt=o.gun?o.adet/o.gun:0; o.enCok=Math.max(0,...o.gunler.values()); o.saat=saatBasi(o.sAdet,o.net); }
+  return [...m.values()];
+}
+function grafikTipler(L, M){
+  const {R}=aileRenk(); const S=aileSirasi();
+  const T=tipIstatistik(L, tipOf).sort((a,b)=>S.indexOf(a.ad)-S.indexOf(b.ad));
+  if(!T.length) return `<div class="empty">Bu dönemde üretim yok. Yukarıdan dönemi değiştirin (ör. “Son 90 gün”).</div>`;
+  const ozT=ozet(L);
+  const yatay=svgYatay(T.map(o=>({ad:o.ad, k:o.ad, vals:[o.gunOrt], tt:`<b>${esc(o.ad)}</b><div>Üretim günü başına <b>${ond(o.gunOrt,0)}</b> adet</div><div>${sayi(o.adet)} adet · ${o.gun} günde</div>${o.saat!=null?`<div>Saat başına <b>${ond(o.saat,1)}</b> adet (${o.sFis} fiş)</div>`:""}<div class="muted">Tıklayınca ayrıntı</div>`})), T.map(o=>R.get(o.ad)||"var(--us0)").slice(0,1), {aria:"Ürün tiplerine göre günlük ortalama üretim", fmt:v=>ond(v,0)+" /gün"});
+  // her satır kendi renginde olsun
+  const yatayRenkli=yatay.replace(/<path d="([^"]+)" fill="[^"]+"\/>/g,(()=>{ let i=0; return (_,d)=>`<path d="${d}" fill="${R.get(T[i++].ad)||"var(--us0)"}"/>`; })());
+  const tablo=`<div class="tablewrap"><table><thead><tr><th class="nosort">Ürün tipi</th><th class="nosort num">Toplam adet</th><th class="nosort num">Üretim günü</th><th class="nosort num">Gün başına ort.</th><th class="nosort num">En yüksek gün</th><th class="nosort num">Saatli fiş</th><th class="nosort num">Net çalışma</th><th class="nosort num">Saat başına</th></tr></thead><tbody>${T.map(o=>`<tr class="click${U.tipSec===o.ad?" sel":""}" data-utip="${esc(o.ad)}"><td><i class="usw" style="background:${R.get(o.ad)||"var(--us0)"}"></i><b>${esc(o.ad)}</b></td><td class="num">${sayi(o.adet)}</td><td class="num">${o.gun}</td><td class="num"><b>${ond(o.gunOrt,0)}</b></td><td class="num">${sayi(o.enCok)}</td><td class="num">${o.sFis||'<span class="muted">—</span>'}</td><td class="num">${o.net?fmtDk(o.net):'<span class="muted">—</span>'}</td><td class="num">${o.saat!=null?`<b>${ond(o.saat,1)}</b>`:'<span class="muted">—</span>'}</td></tr>`).join("")}</tbody></table></div>`;
+  let detay="";
+  const sec=T.find(o=>o.ad===U.tipSec);
+  if(sec){
+    const renk=R.get(sec.ad)||"var(--us0)";
+    const V=tipIstatistik(sec.L.map(x=>x.f).filter((f,i,a)=>a.indexOf(f)===i).map(f=>({...f, satirlar:(f.satirlar||[]).filter(r=>tipOf(r)===sec.ad)})), r=>[r.ad,...fisAlanlar().map(a=>(r.alanlar||{})[a.k]).filter(Boolean)].join(" · ")).sort((a,b)=>b.adet-a.adet);
+    // saatlik hız çeşit bazında: yalnız tek çeşitli fişler (orijinal fişe göre)
+    const tekCesit=new Map(); for(const f of L){ const ks=new Set((f.satirlar||[]).map(r=>[r.ad,...fisAlanlar().map(a=>(r.alanlar||{})[a.k]).filter(Boolean)].join(" · "))); if(ks.size===1&&netDk(f)&&(f.satirlar||[]).every(r=>tipOf(r)===sec.ad)){ const k=[...ks][0]; const o=tekCesit.get(k)||{n:0,a:0,dk:0}; o.n++; o.a+=fisAdet(f); o.dk+=netDk(f); tekCesit.set(k,o); } }
+    const [b,e]=donemAraligi(); const gunSay=Math.round((parseD(e)-parseD(b))/864e5)+1;
+    const cols=[]; if(gunSay<=92) for(let d=b; d<=e; d=addDays(d,1)){ const n=sec.gunler.get(d)||0; cols.push({lab:gunSay>16?String(Number(d.slice(8))):fmtD(d).slice(0,5), v:{x:n}, bg:gunNo(d)===0, tt:`<b>${fmtD(d)} ${gunOf(d)}</b><div>${esc(sec.ad)}: <b>${sayi(n)}</b> adet</div>`, k:d}); }
+    // aylara göre (tüm veriler)
+    const tum=fisler().filter(f=>!U.hat||f.hat===U.hat); const aylar=[...new Set(tum.map(f=>f.tarih.slice(0,7)))].sort();
+    const AY=aylar.map(a=>{ const Lf=tum.filter(f=>f.tarih.slice(0,7)===a); const st=tipIstatistik(Lf, tipOf).find(o=>o.ad===sec.ad); return {a, st}; }).filter(x=>x.st);
+    detay=`<div class="card usec"><h3><i class="usw" style="background:${renk}"></i>${esc(sec.ad)} <a href="#" id="u_tipkapat" class="small">kapat</a></h3>
+      ${cols.length?`<div class="small muted">Seçili dönemde günlük üretim</div><div class="uvwrap">${svgYigin(cols,["x"],()=>renk,{aria:sec.ad+" günlük üretim", h:180, avg:sec.gunOrt, avgLab:"Üretim günü ort.", ust:cols.length<=20})}</div>`:""}
+      <h4>Çeşitlere göre <span class="small muted">· seçili dönem</span></h4>
+      <div class="tablewrap"><table><thead><tr><th class="nosort">Ürün · özellik</th><th class="nosort num">Adet</th><th class="nosort num">Üretim günü</th><th class="nosort num">Gün başına ort.</th><th class="nosort num">En yüksek gün</th><th class="nosort num">Saat başına</th></tr></thead><tbody>${V.map(o=>{ const t=tekCesit.get(o.ad); const sb=t?saatBasi(t.a,t.dk):null;
+        return `<tr><td>${esc(o.ad)}</td><td class="num"><b>${sayi(o.adet)}</b></td><td class="num">${o.gun}</td><td class="num">${ond(o.gunOrt,0)}</td><td class="num">${sayi(o.enCok)}</td><td class="num">${sb!=null?`${ond(sb,1)} <span class="small muted">(${t.n} fiş)</span>`:'<span class="muted">—</span>'}</td></tr>`; }).join("")}</tbody></table></div>
+      <h4>Aylara göre üretim hızı <span class="small muted">· tüm kayıtlar</span></h4>
+      <div class="tablewrap"><table><thead><tr><th class="nosort">Ay</th><th class="nosort num">Adet</th><th class="nosort num">Üretim günü</th><th class="nosort num">Gün başına ort.</th><th class="nosort num">Önceki aya göre</th><th class="nosort num">Saat başına</th></tr></thead><tbody>${AY.map((x,i)=>`<tr><td>${ayAd(x.a)}</td><td class="num">${sayi(x.st.adet)}</td><td class="num">${x.st.gun}</td><td class="num"><b>${ond(x.st.gunOrt,0)}</b></td><td class="num">${i?degisim(x.st.gunOrt,AY[i-1].st.gunOrt):""}</td><td class="num">${x.st.saat!=null?ond(x.st.saat,1)+` <span class="small muted">(${x.st.sFis} fiş)</span>`:'<span class="muted">—</span>'}</td></tr>`).join("")}</tbody></table></div></div>`;
+  }
+  return `<div class="notice info small"><b>Nasıl hesaplanıyor?</b> <b>Gün başına ortalama</b>: o tipten üretim yapılan günlerde günde ortalama kaç adet üretildiği. <b>Saat başına</b>: fişe çalışma başlangıç–bitiş saati girilmişse, (çalışma süresi − duruşlar) içinde saatte kaç adet üretildiği; karışık olmasın diye yalnız tek tip ürün üretilen fişlerden hesaplanır. Şu an dönemde ${ozT.sFis} fişte çalışma saati var${ozT.saat!=null?`; tüm hatlar için ortalama saatte ${ond(ozT.saat,1)} adet`:""}. Ürün tipini Ürünler ekranında her ürünün “Ürün tipi” alanından değiştirebilirsiniz.</div>
+    <div class="card"><h3>Ürün tiplerine göre günlük ortalama üretim</h3><div class="uvwrap">${yatayRenkli}</div><p class="small muted" style="margin:6px 0 0">Bir tipe tıklayınca çeşitleri ve aylara göre hızı açılır.</p></div>
+    ${detay}<div class="card"><h3>Ürün tipleri</h3>${tablo}</div>`;
+}
+
 async function excelIndir(L, dp){
   if(typeof XLSX==="undefined"){ toast("Excel kütüphanesi yüklenemedi"); return; }
   const M=mali(); const AL=fisAlanlar(); const [b,e]=donemAraligi();
@@ -446,11 +720,11 @@ function renderUrunler(){
   if(U.utab==="ayar") return renderAyar(head);
   const AL=ayar().alanlar; const q=trLow(U.uq).trim();
   const ay30=addDays(todayStr(),-29); const son=new Map(); for(const f of fisler()) if(f.tarih>=ay30) for(const r of f.satirlar||[]) son.set(r.urun,(son.get(r.urun)||0)+(Number(r.adet)||0));
-  const L=aktifUrun().filter(u=>(U.uaktif==="hepsi"||(U.uaktif==="aktif"?u.aktif!==false:u.aktif===false)) && (!q || trLow([u.kod,u.ad,u.birim,...Object.values(u.alanlar||{})].join(" ")).includes(q)));
+  const L=aktifUrun().filter(u=>(U.uaktif==="hepsi"||(U.uaktif==="aktif"?u.aktif!==false:u.aktif===false)) && (!q || trLow([u.kod,u.ad,u.tip,u.birim,...Object.values(u.alanlar||{})].join(" ")).includes(q)));
   showMain(`${head}<div class="filters"><input class="search" id="u_uq" placeholder="Ara: ürün adı, kod, ölçü…" value="${esc(U.uq)}"><select id="u_uak"><option value="aktif"${U.uaktif==="aktif"?" selected":""}>Aktif ürünler</option><option value="pasif"${U.uaktif==="pasif"?" selected":""}>Pasif ürünler</option><option value="hepsi"${U.uaktif==="hepsi"?" selected":""}>Hepsi</option></select></div>
     <div class="count">${L.length} ürün</div>
-    <div class="tablewrap">${L.length?`<table><thead><tr><th class="nosort">Kod</th><th class="nosort">Ürün adı</th>${AL.map(a=>`<th class="nosort">${esc(a.ad)}</th>`).join("")}<th class="nosort">Birim</th>${M?'<th class="nosort num">Liste fiyatı</th><th class="nosort">Proje fiyatları</th>':""}<th class="nosort num">Son 30 gün üretim</th></tr></thead><tbody>${L.map(u=>{ const pk=M?urunKalemleri(u,false).map(x=>projeFiyat(x.s._id,x.i)).filter(v=>v!=null):[];
-      return `<tr class="click" data-uu="${esc(u._id)}"><td class="mono small">${esc(u.kod||"")}</td><td><b>${esc(u.ad)}</b>${u.aktif===false?' <span class="tag gecmis">Pasif</span>':""}</td>${AL.map(a=>`<td class="small">${esc((u.alanlar||{})[a.k]??"")}</td>`).join("")}<td class="small">${esc(u.birim||"adet")}</td>
+    <div class="tablewrap">${L.length?`<table><thead><tr><th class="nosort">Kod</th><th class="nosort">Ürün adı</th><th class="nosort">Tip</th>${AL.map(a=>`<th class="nosort">${esc(a.ad)}</th>`).join("")}<th class="nosort">Birim</th>${M?'<th class="nosort num">Liste fiyatı</th><th class="nosort">Proje fiyatları</th>':""}<th class="nosort num">Son 30 gün üretim</th></tr></thead><tbody>${L.map(u=>{ const pk=M?urunKalemleri(u,false).map(x=>projeFiyat(x.s._id,x.i)).filter(v=>v!=null):[];
+      return `<tr class="click" data-uu="${esc(u._id)}"><td class="mono small">${esc(u.kod||"")}</td><td><b>${esc(u.ad)}</b>${u.aktif===false?' <span class="tag gecmis">Pasif</span>':""}</td><td class="small">${esc(u.tip||"")}</td>${AL.map(a=>`<td class="small">${esc((u.alanlar||{})[a.k]??"")}</td>`).join("")}<td class="small">${esc(u.birim||"adet")}</td>
         ${M?`<td class="num">${listeFiyat(u._id)!=null?tl(listeFiyat(u._id)):'<span class="muted">—</span>'}</td><td class="small">${pk.length?`${pk.length} proje · ${tl(Math.min(...pk))}${pk.length>1&&Math.max(...pk)!==Math.min(...pk)?" – "+tl(Math.max(...pk)):""}`:""}</td>`:""}<td class="num">${son.get(u._id)?sayi(son.get(u._id)):""}</td></tr>`; }).join("")}</tbody></table>`
       :`<div class="empty">${URUN.size?"Aramaya uyan ürün yok.":`Henüz ürün yok.${ed?" “+ Ürün” ile tek tek ya da “Toplu ekle / güncelle” sekmesinden Excel listesiyle ekleyin.":""}`}</div>`}</div>`);
   bindUrunHead();
@@ -472,6 +746,7 @@ function openUrun(id, preset){
   openDrawer(isNew?"Yeni ürün":"Ürün · "+u.ad, `<div class="grid">
       <div class="f"><label>Ürün kodu</label><input id="uu_kod" value="${esc(u.kod||"")}" ${dis}></div>
       <div class="f span2"><label>Ürün adı <span class="req">*</span></label><input id="uu_ad" value="${esc(u.ad||"")}" ${dis}></div>
+      <div class="f"><label>Ürün tipi (aile)</label><input id="uu_tip" list="l_utip" value="${esc(u.tip||"")}" placeholder="Ör. Izgara" ${dis} autocomplete="off"><datalist id="l_utip">${uniq(aktifUrun().map(x=>x.tip).filter(Boolean)).sort((a,b)=>a.localeCompare(b,"tr")).map(t=>`<option value="${esc(t)}">`).join("")}</datalist></div>
       ${A.alanlar.map(a=>{ const v=(u.alanlar||{})[a.k]??""; return `<div class="f"><label>${esc(a.ad)}</label>${a.tip==="secim"&&(a.secenek||[]).length?`<select data-ua="${esc(a.k)}" ${dis}>${opt(uniq((a.secenek||[]).concat(v?[v]:[])),v,"—")}</select>`:`<input data-ua="${esc(a.k)}" ${a.tip==="sayi"?'type="number" step="any"':""} value="${esc(v)}" ${dis}>`}</div>`; }).join("")}
       <div class="f"><label>Birim</label><select id="uu_birim" ${dis}>${opt(uniq(A.birimler.concat(u.birim?[u.birim]:[])),u.birim||"adet")}</select></div>
       ${M?`<div class="f"><label>Liste fiyatı (₺, KDV hariç)</label><input type="number" min="0" step="0.01" id="uu_fiyat" value="${esc(isNew?(preset&&preset._fiyat)??"":listeFiyat(id)??"")}" ${dis}></div>`:""}
@@ -495,7 +770,7 @@ function openUrun(id, preset){
     const err=$("#e_err"); err.textContent="";
     const al={}; $$("[data-ua]").forEach(x=>{ const v=x.value.trim(); if(v!=="") al[x.dataset.ua]=x.type==="number"?Number(v):v; });
     for(const [k,v] of Object.entries(u.alanlar||{})) if(!(k in al) && !A.alanlar.some(a=>a.k===k)) al[k]=v;   // silinmiş alanların verisini koru
-    const o={kod:$("#uu_kod").value.trim()||null, ad:$("#uu_ad").value.trim(), birim:$("#uu_birim").value||"adet", alanlar:al, aktif:$("#uu_aktif").checked, sil:false};
+    const o={kod:$("#uu_kod").value.trim()||null, ad:$("#uu_ad").value.trim(), tip:$("#uu_tip").value.trim()||null, birim:$("#uu_birim").value||"adet", alanlar:al, aktif:$("#uu_aktif").checked, sil:false};
     if(!o.ad){ err.textContent="Ürün adı zorunlu."; return; }
     const ay=ayniUrun(o, id); if(ay){ err.textContent=`Aynı ürün zaten var: ${urunEtiket(ay)}`; return; }
     const fy=$("#uu_fiyat")?$("#uu_fiyat").value:"";
@@ -518,12 +793,13 @@ async function fiyatYaz(map){
 
 /* ---------- toplu ekle / güncelle ---------- */
 let TP=null;   // {basliklar, satirlar, esle:[hedef]}
-function hedefler(){ const M=mali(); return [["","— Alma —"],["kod","Ürün kodu"],["ad","Ürün adı"],["birim","Birim"],...(M?[["fiyat","Liste fiyatı"]]:[]),...ayar().alanlar.map(a=>["al:"+a.k,a.ad]),["yeni","+ Yeni alan olarak ekle"]]; }
+function hedefler(){ const M=mali(); return [["","— Alma —"],["kod","Ürün kodu"],["ad","Ürün adı"],["tip","Ürün tipi"],["birim","Birim"],...(M?[["fiyat","Liste fiyatı"]]:[]),...ayar().alanlar.map(a=>["al:"+a.k,a.ad]),["yeni","+ Yeni alan olarak ekle"]]; }
 function otoEsle(h){
   const n=nrm(h); if(!n) return "";
   if(/^(urun|ürün)?kod|^kod|stokkod/.test(n)) return "kod";
   if(/^(urun|ürün)(adi|adı|ismi)?$|^(ad|adi|adı|isim|tanim|tanım|aciklama|açıklama|malzeme)$/.test(n)) return "ad";
   if(/^birim/.test(n)) return "birim";
+  if(/^(urun|ürün)?(tip|tipi|aile|ailesi|grup|grubu|kategori)$/.test(n)) return "tip";
   if(/fiyat|tutar/.test(n)) return mali()?"fiyat":"";
   const a=ayar().alanlar.find(a=>nrm(a.ad)===n||a.k===n); if(a) return "al:"+a.k;
   return "yeni";
@@ -572,7 +848,7 @@ function topluHazirla(){
   if(!TP.esle.includes("ad")) hata.push("“Ürün adı” sütunu seçilmedi.");
   else TP.satirlar.forEach((r,ri)=>{
     const o={alanlar:{}}; let fiyat;
-    TP.esle.forEach((h,i)=>{ const v=r[i]; if(v===""||v==null) return; if(h==="kod") o.kod=v; else if(h==="ad") o.ad=v; else if(h==="birim") o.birim=v; else if(h==="fiyat"){ const x=Number(String(v).replace(/\./g,"").replace(",",".").replace(/[^\d.-]/g,"")); if(!isNaN(x)) fiyat=x; } else if(h.startsWith("al:")) o.alanlar[h.slice(3)]=v; else if(h==="yeni") o.alanlar[keyOf.get(i)]=v; });
+    TP.esle.forEach((h,i)=>{ const v=r[i]; if(v===""||v==null) return; if(h==="kod") o.kod=v; else if(h==="ad") o.ad=v; else if(h==="tip") o.tip=v; else if(h==="birim") o.birim=v; else if(h==="fiyat"){ const x=Number(String(v).replace(/\./g,"").replace(",",".").replace(/[^\d.-]/g,"")); if(!isNaN(x)) fiyat=x; } else if(h.startsWith("al:")) o.alanlar[h.slice(3)]=v; else if(h==="yeni") o.alanlar[keyOf.get(i)]=v; });
     if(!o.ad){ hata.push(`${ri+2}. satır: ürün adı boş`); return; }
     const k=(o.kod?nrm(o.kod):"")+"|"+nrm(o.ad)+"|"+Object.values(o.alanlar).map(nrm).join("|"); if(gor.has(k)){ hata.push(`${ri+2}. satır: listede tekrar ediyor (${o.ad})`); return; } gor.add(k);
     const ay=ayniUrun(o, null); if(ay) guncel.push({u:ay, o, fiyat}); else yeni.push({o, fiyat});
@@ -584,8 +860,8 @@ async function topluKaydet(){
   try{
     if(S.yeniAlan.length){ const a=ayar(); await putDoc("urunAyar/genel",{...a, alanlar:a.alanlar.concat(S.yeniAlan), zaman:nowStr()}); }
     const fiyat={}; let n=0; const tot=S.yeni.length+S.guncel.length;
-    for(const x of S.yeni){ const ref=db.collection("urun").doc(); await putDoc("urun/"+ref.id, stamp({kod:x.o.kod||null, ad:x.o.ad, birim:x.o.birim||"adet", alanlar:x.o.alanlar, aktif:true, sil:false},true)); if(x.fiyat!=null) fiyat[ref.id]=x.fiyat; if(++n%10===0) btn.textContent=`Kaydediliyor ${n}/${tot}…`; }
-    for(const x of S.guncel){ const cur={...x.u}; delete cur._id; await putDoc("urun/"+x.u._id, stamp({...cur, ...(x.o.kod?{kod:x.o.kod}:{}), ...(x.o.birim?{birim:x.o.birim}:{}), alanlar:{...(cur.alanlar||{}),...x.o.alanlar}},false)); if(x.fiyat!=null) fiyat[x.u._id]=x.fiyat; if(++n%10===0) btn.textContent=`Kaydediliyor ${n}/${tot}…`; }
+    for(const x of S.yeni){ const ref=db.collection("urun").doc(); await putDoc("urun/"+ref.id, stamp({kod:x.o.kod||null, ad:x.o.ad, tip:x.o.tip||null, birim:x.o.birim||"adet", alanlar:x.o.alanlar, aktif:true, sil:false},true)); if(x.fiyat!=null) fiyat[ref.id]=x.fiyat; if(++n%10===0) btn.textContent=`Kaydediliyor ${n}/${tot}…`; }
+    for(const x of S.guncel){ const cur={...x.u}; delete cur._id; await putDoc("urun/"+x.u._id, stamp({...cur, ...(x.o.kod?{kod:x.o.kod}:{}), ...(x.o.tip?{tip:x.o.tip}:{}), ...(x.o.birim?{birim:x.o.birim}:{}), alanlar:{...(cur.alanlar||{}),...x.o.alanlar}},false)); if(x.fiyat!=null) fiyat[x.u._id]=x.fiyat; if(++n%10===0) btn.textContent=`Kaydediliyor ${n}/${tot}…`; }
     if(M && Object.keys(fiyat).length) await fiyatYaz(fiyat);
     toast(`${S.yeni.length} yeni ürün eklendi, ${S.guncel.length} ürün güncellendi`); TP=null; U.utab="liste"; render();
   }catch(e){ toast(writeErr(e)); btn.disabled=false; }
