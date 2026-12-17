@@ -374,10 +374,24 @@ if(typeof window.openTalep==="function"){
   };
 }
 
+function renderKalite(){
+  showMain(`<div class="notice warn"><b>🔬 Kalite kontrol bölümü hazırlanıyor.</b> Bu sayfa, eksik kalan işi unutmamak için açıldı. Aşağıdaki bilgiler netleşince numune kırma testleri ve kalite kayıtları buraya eklenecek.</div>
+    <div class="card"><h3>Kurulum için gereken bilgiler</h3>
+      <ol style="margin:0;padding-left:20px;line-height:1.9">
+        <li>Hangi testler yapılıyor? <span class="muted">(ör. kırılma yükü / taşıma kapasitesi, basınç dayanımı, su emme, ölçü ve görsel kontrol)</span></li>
+        <li>Test formunda hangi bilgiler yazıyor? <span class="muted">(ör. test tarihi, ürün ve sınıf (D-400, C-250), numune no, üretim tarihi ya da fiş no, yük kN, sonuç, laboratuvar, test eden)</span></li>
+        <li>Testler nerede yapılıyor: kendi laboratuvarınız mı, dış laboratuvar mı? Rapor PDF'i ya da fotoğrafı eklenecek mi?</li>
+        <li>Hangi değerin altı “kaldı” sayılır? <span class="muted">(ör. D-400 için 400 kN, C-250 için 250 kN)</span></li>
+        <li>Testler projeye / siparişe ya da üretim fişine bağlansın mı? Müşteriye test raporu çıktısı gerekiyor mu?</li>
+      </ol>
+      <p class="small muted" style="margin:12px 0 0">Bir test formunun fotoğrafını Claude'a göndermen yeterli; alanlar formdan çıkarılıp bu sayfa kurulur.</p></div>
+    <div class="card"><h3>Şimdiden kullanılabilenler</h3><p style="margin:0">Fire ve hatalı ürün kayıtları <a href="#uretimpanel" id="kkfire">Üretim paneli › Fire</a> sekmesinde. Fiş formunda her ürün satırına fire adedi ve nedeni girilebiliyor.</p></div>`);
+  const a=$("#kkfire"); if(a) a.addEventListener("click",()=>{ UR().U.ptab="fire"; });
+}
 window.renderUretim2 = function(v){
   resetTiles();
   if(!window.UR){ showMain(`<div class="empty">Yükleniyor…</div>`); return; }
-  if(v==="stok") renderStok(); else if(v==="hizlifis") renderHizli(); else renderSirket();
+  if(v==="stok") renderStok(); else if(v==="hizlifis") renderHizli(); else if(v==="kalitekontrol") renderKalite(); else renderSirket();
   bindTiles();
 };
 })();

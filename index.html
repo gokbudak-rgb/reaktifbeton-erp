@@ -765,7 +765,7 @@ function route(){
   if(h.startsWith("cari-")) return {v:"cari", kod:h.slice(5)};
   if(h.startsWith("cariler")) return {v:"cariler", sub:h.slice(8)||"tumu"};
   if(h.startsWith("fis-")) return {v:"uretimfis", fis:h.slice(4)};
-  return {v:["uretimfis","uretimpanel","urunler","stok","hizlifis","sirketozet","benim","kayitlar","program","rapor","onay","gorevler","talepler","toplantilar","notlarim","surecler","belgeler","ihaleler","rakip","genel","kpi","karne","isyuku","kalite","haftaozet","aktarim","gecmis","kullanicilar","ozet","silinenler","birlestir","takvim","harita","uretim","asistan","kartekstre","faturalar"].includes(h)?h:"benim"};
+  return {v:["uretimfis","uretimpanel","urunler","stok","hizlifis","sirketozet","kalitekontrol","benim","kayitlar","program","rapor","onay","gorevler","talepler","toplantilar","notlarim","surecler","belgeler","ihaleler","rakip","genel","kpi","karne","isyuku","kalite","haftaozet","aktarim","gecmis","kullanicilar","ozet","silinenler","birlestir","takvim","harita","uretim","asistan","kartekstre","faturalar"].includes(h)?h:"benim"};
 }
 function render(){
   if(renderPending) return; renderPending=true;
@@ -813,7 +813,7 @@ function doRender(){
   else if(r.v==="takvim") renderTakvim();
   else if(r.v==="harita") renderHarita();
   else if(r.v==="uretim") renderUretim();
-  else if(["stok","hizlifis","sirketozet"].includes(r.v)) { if(window.renderUretim2) window.renderUretim2(r.v); else showMain(`<div class="empty">Yükleniyor…</div>`); }
+  else if(["stok","hizlifis","sirketozet","kalitekontrol"].includes(r.v)) { if(window.renderUretim2) window.renderUretim2(r.v); else showMain(`<div class="empty">Yükleniyor…</div>`); }
   else if(r.v==="uretimfis"||r.v==="uretimpanel"||r.v==="urunler") { if(window.renderUretimModul){ window.renderUretimModul(r.v); if(r.fis && window.UR && !window.__fisAcildi){ window.__fisAcildi=r.fis; setTimeout(()=>{ if(UFIS.get(r.fis)){ window.UR.openFis(r.fis); history.replaceState(null,"","#uretimfis"); } window.__fisAcildi=null; },50); } } else showMain(`<div class="empty">Üretim modülü yükleniyor…</div>`); }
   else if(r.v==="kartekstre") { if(window.renderKartEkstre) window.renderKartEkstre(); else showMain(`<div class="empty">Ekstre modülü yükleniyor…</div>`); }
   else if(r.v==="faturalar") { if(window.renderFatura) window.renderFatura(); else showMain(`<div class="empty">Fatura modülü yükleniyor…</div>`); }
@@ -2800,7 +2800,7 @@ function kendi(){ return !!PERM && PERM.kapsam==="kendi"; }
 function maliOk(){ return !!PERM && !!PERM.mali; }
 function excelOk(){ return !!PERM && !!PERM.excel; }
 function atamaOk(){ return !!PERM && !!PERM.gorevAtama; }
-const ROUTE_MOD = {uretimfis:"fis",uretimpanel:"fis",stok:"fis",hizlifis:"fis",sirketozet:"yonetim",urunler:"urun",asistan:"asistan",benim:"benim",kayitlar:"ziyaret",program:"program",rapor:"program",onay:"onay",cariler:"cari",cari:"cari",surecler:"surec",gorevler:"gorev",talepler:"talep",toplantilar:"toplanti",notlarim:"benim",belgeler:"belge",ihaleler:"ihale",rakip:"rakip",genel:"yonetim",kpi:"yonetim",karne:"yonetim",isyuku:"yonetim",kalite:"yonetim",haftaozet:"ozet",ozet:"ozet",aktarim:"aktarim",gecmis:"gecmis",kullanicilar:"kullanici",silinenler:"yonetim",birlestir:"yonetim",takvim:"ziyaret",harita:"cari",uretim:"uretim",kartekstre:"ekstre",faturalar:"fatura"};
+const ROUTE_MOD = {uretimfis:"fis",uretimpanel:"fis",stok:"fis",hizlifis:"fis",kalitekontrol:"fis",sirketozet:"yonetim",urunler:"urun",asistan:"asistan",benim:"benim",kayitlar:"ziyaret",program:"program",rapor:"program",onay:"onay",cariler:"cari",cari:"cari",surecler:"surec",gorevler:"gorev",talepler:"talep",toplantilar:"toplanti",notlarim:"benim",belgeler:"belge",ihaleler:"ihale",rakip:"rakip",genel:"yonetim",kpi:"yonetim",karne:"yonetim",isyuku:"yonetim",kalite:"yonetim",haftaozet:"ozet",ozet:"ozet",aktarim:"aktarim",gecmis:"gecmis",kullanicilar:"kullanici",silinenler:"yonetim",birlestir:"yonetim",takvim:"ziyaret",harita:"cari",uretim:"uretim",kartekstre:"ekstre",faturalar:"fatura"};
 /** Bu kaydı (kapsam "kendi" ise) görebilir mi? */
 function mine(kind, o){
   if(!kendi()) return true;
@@ -5427,7 +5427,7 @@ const MENU = [
   {g:"Kişisel", items:[["benim","Benim Ekranım","benim"],["takvim","Takvim","ziyaret"],["program","Haftalık program","program"],["rapor","Haftalık rapor","program"],["notlarim","Notlarım","benim"]]},
   {g:"Satış", items:[["kayitlar","Ziyaretler","ziyaret"],["cariler","Cari kartlar","cari"],["harita","Bölge haritası","cari"],["surecler","Süreçler","surec"],["talepler","Talepler","talep"],["asistan","Saha asistanı","asistan"],["toplantilar","Toplantılar","toplanti"],["gorevler","Görevler","gorev"],["belgeler","Belgeler","belge"]]},
   {g:"İhale", items:[["ihaleler","İhaleler ve doğrudan temin","ihale"],["rakip","Rakip analizi","rakip"]]},
-  {g:"Üretim", items:[["hizlifis","Hızlı fiş girişi","fis"],["uretimfis","Günlük üretim fişleri","fis"],["uretimpanel","Üretim paneli","fis"],["stok","Stok ve sevkiyat","fis"],["urunler","Ürünler","urun"],["uretim","Sipariş, üretim, sevkiyat","uretim"]]},
+  {g:"Üretim", items:[["hizlifis","Hızlı fiş girişi","fis"],["uretimfis","Günlük üretim fişleri","fis"],["uretimpanel","Üretim paneli","fis"],["stok","Stok ve sevkiyat","fis"],["kalitekontrol","Kalite kontrol (hazırlanıyor)","fis"],["urunler","Ürünler","urun"],["uretim","Sipariş, üretim, sevkiyat","uretim"]]},
   {g:"Finans", items:[["kartekstre","Kredi kartı ekstreleri","ekstre"],["faturalar","Fatura kontrol","fatura"]]},
   {g:"Yönetim", items:[["sirketozet","Şirket özeti","yonetim"],["genel","Genel bakış","yonetim"],["kpi","Personel KPI","yonetim"],["karne","Aylık karne","yonetim"],["isyuku","İş yükü","yonetim"],["kalite","Veri kalitesi","yonetim"],["birlestir","Cari birleştirme","yonetim"],["onay","Program ve rapor onayı","onay"],["haftaozet","Haftalık özet","ozet"],["ozet","Excel özeti","ozet"]]},
   {g:"Sistem", items:[["aktarim","Excel içe aktarma","aktarim"],["gecmis","Değişiklik geçmişi","gecmis"],["kullanicilar","Kullanıcılar ve yetkiler","kullanici"],["silinenler","Silinenler","yonetim"]]}

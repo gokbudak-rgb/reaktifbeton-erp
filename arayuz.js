@@ -5,7 +5,7 @@
 const GRUP_IKON = {"Kişisel":"👤","Satış":"🤝","İhale":"📄","Üretim":"🏭","Finans":"💳","Yönetim":"📊","Sistem":"⚙️"};
 const IKON = {benim:"🏠",takvim:"📅",program:"🗓️",rapor:"📝",notlarim:"🗒️",kayitlar:"📍",cariler:"🏢",harita:"🗺️",surecler:"🔄",talepler:"📥",asistan:"💬",toplantilar:"👥",gorevler:"✅",belgeler:"📎",
   ihaleler:"📄",rakip:"🥊",uretimfis:"🧾",uretimpanel:"📈",urunler:"🧱",uretim:"📦",kartekstre:"💳",faturalar:"🧮",genel:"📊",kpi:"🎯",karne:"🏅",isyuku:"⚖️",kalite:"🧹",birlestir:"🔗",onay:"✔️",haftaozet:"📰",ozet:"📑",
-  aktarim:"📤",gecmis:"🕘",kullanicilar:"🔐",silinenler:"🗑️"};
+  aktarim:"📤",kalitekontrol:"🔬",stok:"📦",hizlifis:"⚡",sirketozet:"🧭",gecmis:"🕘",kullanicilar:"🔐",silinenler:"🗑️"};
 const VARSAYILAN_KISA = ["benim","kayitlar","uretimfis","uretimpanel","program","gorevler","cariler","uretim"];
 const ik = k => IKON[k] || "•";
 
